@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Loopy — Watch & Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- SCREEN 1: USERNAME & GC ROOM ENTRY -->
+  <div id="auth-screen" class="screen active">
+    <div class="auth-card">
+      <div class="logo-badge">L</div>
+      <h1>Loopy</h1>
+      <p class="subtitle">Watch together. Text in real time. No tab switching.</p>
+
+      <div class="input-group">
+        <label for="username-input">Choose a Username</label>
+        <input type="text" id="username-input" placeholder="e.g. danny_01" maxlength="20" autocomplete="off" />
+      </div>
+
+      <div class="input-group">
+        <label for="gc-name-input">Group Chat Name</label>
+        <input type="text" id="gc-name-input" placeholder="e.g. Late Night Movies" maxlength="28" value="Movie Night GC" />
+      </div>
+
+      <div class="input-group">
+        <label for="room-code-input">Room Code (Share with friends)</label>
+        <div class="code-row">
+          <input type="text" id="room-code-input" placeholder="LOOP-88" maxlength="12" autocomplete="off" />
+          <button type="button" id="gen-code-btn" class="secondary-btn">New</button>
+        </div>
+      </div>
+
+      <button type="button" id="enter-gc-btn" class="primary-btn">Log On to GC</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: MAIN WHATSAPP-STYLE GC + SPLIT-SCREEN PLAYER -->
+  <div id="app-screen" class="screen">
+    
+    <!-- TOP HEADER -->
+    <header class="gc-header">
+      <div class="gc-info">
+        <div class="gc-avatar" id="gc-avatar">M</div>
+        <div class="gc-meta">
+          <h2 id="gc-title">Movie Night GC</h2>
+          <span id="gc-status" class="status-text">@user • Room: LOOP-88</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">
+          🎬 Watch
+        </button>
+      </div>
+    </header>
+
+    <!-- COLLAPSIBLE SPLIT-SCREEN VIDEO DOCK -->
+    <section id="watch-dock" class="watch-dock hidden">
+      <div class="video-wrapper">
+        <video id="local-video" controls playsinline></video>
+        <iframe id="embed-frame" class="hidden" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+        <div id="video-placeholder" class="video-placeholder">
+          <p>Load a local movie file or paste a video link below</p>
+        </div>
+      </div>
+
+      <!-- SOURCE & READY CONTROLS -->
+      <div class="player-bar">
+        <label class="file-btn">
+          📁 Phone File
+          <input type="file" id="file-picker" accept="video/*" hidden />
+        </label>
+        <input type="text" id="url-input" placeholder="Paste YouTube or .mp4 link..." />
+        <button type="button" id="load-url-btn" class="mini-btn">Load</button>
+        <button type="button" id="ready-btn" class="ready-btn" data-ready="false">⏳ Not Ready</button>
+      </div>
+    </section>
+
+    <!-- WHATSAPP-STYLE CHAT FEED -->
+    <main id="chat-feed" class="chat-feed">
+      <div class="system-pill">Welcome to the GC! Tap <b>🎬 Watch</b> above to open the movie player.</div>
+    </main>
+
+    <!-- MESSAGE COMPOSER -->
+    <footer class="chat-composer">
+      <input type="text" id="msg-input" placeholder="Message GC..." autocomplete="off" />
+      <button type="button" id="send-btn" class="send-btn" aria-label="Send">➤</button>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
