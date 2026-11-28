@@ -141,6 +141,7 @@ input[type="text"]:focus {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   border-bottom: 1px solid #2a3942;
   flex-shrink: 0;
 }
@@ -150,6 +151,7 @@ input[type="text"]:focus {
   align-items: center;
   gap: 10px;
   overflow: hidden;
+  min-width: 0;
 }
 
 .gc-avatar {
@@ -165,6 +167,10 @@ input[type="text"]:focus {
   flex-shrink: 0;
 }
 
+.gc-meta {
+  min-width: 0;
+}
+
 .gc-meta h2 {
   font-size: 16px;
   white-space: nowrap;
@@ -173,15 +179,26 @@ input[type="text"]:focus {
 }
 
 .status-text {
+  display: block;
   font-size: 12px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
 .watch-pill {
   background: var(--bg-input);
   color: var(--text-main);
   border: 1px solid #374852;
-  padding: 7px 13px;
+  padding: 7px 12px;
   border-radius: 20px;
   font-size: 13px;
   font-weight: 600;
@@ -192,6 +209,22 @@ input[type="text"]:focus {
   background: var(--accent);
   color: #0b141a;
   border-color: var(--accent);
+}
+
+.exit-pill {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid #374852;
+  padding: 7px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.exit-pill:active {
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 /* --- SPLIT-SCREEN VIDEO DOCK --- */
