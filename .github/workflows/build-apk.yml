@@ -17,8 +17,17 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Setup Java & Android SDK
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: true
 
       - name: Install Bubblewrap CLI
         run: npm install -g @bubblewrap/cli
