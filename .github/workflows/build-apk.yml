@@ -26,7 +26,7 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools
+          packages: platform-tools build-tools;34.0.0 platforms;android-34
           accept-android-sdk-licenses: true
           log-accepted-android-sdk-licenses: true
 
@@ -42,49 +42,19 @@ jobs:
             fi
           fi
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          mkdir -p ~/.bubblewrap android-build
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          mkdir -p ~/.bubblewrap ~/.config/bubblewrap android-build
           cat <<EOF > ~/.bubblewrap/config.json
           {
             "jdkPath": "${JAVA_HOME}",
             "androidSdkPath": "${ANDROID_HOME}"
           }
           EOF
+          cp ~/.bubblewrap/config.json ~/.config/bubblewrap/config.json
           cd android-build
           keytool -genkeypair -v -keystore keystore.jks -alias loopy -keyalg RSA -keysize 2048 -validity 10000 -storepass loopy123 -keypass loopy123 -dname "CN=Loopy, OU=Concept, O=Loopy, L=Thohoyandou, S=Limpopo, C=ZA"
           cat <<EOF > twa-manifest.json
           {
             "packageId": "app.vercel.loopy_app.twa",
             "host": "loopy-2o8loaalt-marco-diaz-s-projects.vercel.app",
-            "name": "Loopy — Watch & Chat",
-            "launcherName": "Loopy",
-            "display": "standalone",
-            "themeColor": "#00a884",
-            "navigationColor": "#0b141a",
-            "backgroundColor": "#0b141a",
-            "startUrl": "/",
-            "iconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
-            "maskableIconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
-            "splashScreenFadeOutDuration": 300,
-            "signingKey": {
-              "path": "./keystore.jks",
-              "alias": "loopy"
-            },
-            "appVersionName": "0.1.0-beta",
-            "appVersionCode": 1
-          }
-          EOF
-          bubblewrap update --skipVersionUpgrade
-
-      - name: Build APK
-        env:
-          BUBBLEWRAP_KEYSTORE_PASSWORD: loopy123
-          BUBBLEWRAP_KEY_PASSWORD: loopy123
-        run: |
-          cd android-build
-          bubblewrap build --skipPwaValidation
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: loopy-beta-apk
-          path: android-build/app-release-signed.apk
+            "
