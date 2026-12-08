@@ -3,11 +3,22 @@ let currentUser = "";
 let currentRoom = "";
 let currentGcName = "";
 
+// PeerJS & Sync State
+let peer = null;
+let isRoomHost = false;
+let hostConnection = null;
+let guestConnections = []; // Array of DataConnection objects when hosting
+let heartbeatTimer = null;
+let driftCheckTimer = null;
+let isApplyingRemoteSync = false;
+let latestHostPlayback = null; // { action, time, sentAt, type, src, fileName }
+
 // Memory management trackers
 let activeBlobUrl = null;
 let activeMediaState = {
   type: null, // "local" | "youtube" | "url"
   src: "",
+  fileName: "",
   savedTime: 0
 };
 
@@ -36,6 +47,7 @@ const watchDock = document.getElementById("watch-dock");
 const filePicker = document.getElementById("file-picker");
 const urlInput = document.getElementById("url-input");
 const loadUrlBtn = document.getElementById("load-url-btn");
+const syncNowBtn = document.getElementById("sync-now-btn");
 const readyBtn = document.getElementById("ready-btn");
 
 const localVideo = document.getElementById("local-video");
@@ -54,6 +66,7 @@ function releaseMediaMemory({ keepBlobRef = false } = {}) {
     if (!localVideo.paused) {
       localVideo.pause();
     }
+    localVideo.playbackRate = 1.0;
     localVideo.removeAttribute("src");
     localVideo.load();
   } catch (_) {}
@@ -69,7 +82,7 @@ function releaseMediaMemory({ keepBlobRef = false } = {}) {
   }
 
   if (!keepBlobRef) {
-    activeMediaState = { type: null, src: "", savedTime: 0 };
+    activeMediaState = { type: null, src: "", fileName: "", savedTime: 0 };
   }
 }
 
@@ -105,6 +118,381 @@ function restoreLastProfile() {
     if (saved.gcName) gcNameInput.value = saved.gcName;
   } catch (_) {}
 }
+
+// --- PEERJS ROOM & SYNC NETWORKING ---
+
+function updateHeaderStatus() {
+  const roleLabel = isRoomHost
+    ? `Host (${guestConnections.length + 1} in GC)`
+    : hostConnection && hostConnection.open
+    ? "Synced to Host"
+    : "Connecting...";
+  gcStatus.textContent = `${currentUser} • ${currentRoom} • ${roleLabel}`;
+  syncNowBtn.classList.toggle("hidden", isRoomHost);
+}
+
+function cleanupPeerConnection() {
+  if (heartbeatTimer) {
+    clearInterval(heartbeatTimer);
+    heartbeatTimer = null;
+  }
+  if (driftCheckTimer) {
+    clearInterval(driftCheckTimer);
+    driftCheckTimer = null;
+  }
+  guestConnections.forEach((conn) => {
+    try {
+      conn.close();
+    } catch (_) {}
+  });
+  guestConnections = [];
+  if (hostConnection) {
+    try {
+      hostConnection.close();
+    } catch (_) {}
+    hostConnection = null;
+  }
+  if (peer) {
+    try {
+      peer.destroy();
+    } catch (_) {}
+    peer = null;
+  }
+  isRoomHost = false;
+  latestHostPlayback = null;
+}
+
+function broadcastPacket(packet, excludeConn = null) {
+  if (typeof Peer === "undefined") return;
+  if (isRoomHost) {
+    guestConnections.forEach((conn) => {
+      if (conn !== excludeConn && conn.open) {
+        conn.send(packet);
+      }
+    });
+  } else if (hostConnection && hostConnection.open) {
+    hostConnection.send(packet);
+  }
+}
+
+function attachConnectionListeners(conn, fromHostSide) {
+  conn.on("open", () => {
+    updateHeaderStatus();
+
+    // Send hello / join notice
+    conn.send({
+      type: "join",
+      sender: currentUser,
+      gcName: currentGcName
+    });
+
+    // If hosting and a media stream is already loaded, share its current state with the newcomer
+    if (fromHostSide && activeMediaState.type) {
+      conn.send({
+        type: "media_state",
+        mediaType: activeMediaState.type,
+        src: activeMediaState.type === "local" ? "" : activeMediaState.src,
+        fileName: activeMediaState.fileName || "",
+        action: localVideo.paused ? "pause" : "play",
+        time: localVideo.currentTime || 0,
+        sentAt: Date.now()
+      });
+    }
+  });
+
+  conn.on("data", (data) => {
+    handleIncomingPacket(data, conn);
+  });
+
+  conn.on("close", () => {
+    if (fromHostSide) {
+      guestConnections = guestConnections.filter((c) => c !== conn);
+      updateHeaderStatus();
+    } else {
+      updateHeaderStatus();
+      addSystemMessage("Host disconnected — video sync paused.");
+    }
+  });
+}
+
+function connectToRoom(roomCode) {
+  cleanupPeerConnection();
+
+  if (typeof Peer === "undefined") {
+    addSystemMessage("Offline / PeerJS unavailable — running in local-only mode.");
+    return;
+  }
+
+  const hostPeerId = `loopy-gc-${roomCode.replace(/[^A-Za-z0-9-]/g, "")}`;
+  const candidatePeer = new Peer(hostPeerId);
+  peer = candidatePeer;
+  isRoomHost = true;
+  updateHeaderStatus();
+
+  candidatePeer.on("open", () => {
+    isRoomHost = true;
+    updateHeaderStatus();
+    startHostHeartbeat();
+  });
+
+  candidatePeer.on("connection", (conn) => {
+    guestConnections.push(conn);
+    updateHeaderStatus();
+    attachConnectionListeners(conn, true);
+  });
+
+  candidatePeer.on("error", (err) => {
+    // If the room ID is already taken, join as a Guest instead
+    if (err && err.type === "unavailable-id") {
+      try {
+        candidatePeer.destroy();
+      } catch (_) {}
+
+      isRoomHost = false;
+      const guestPeer = new Peer();
+      peer = guestPeer;
+
+      guestPeer.on("open", () => {
+        const conn = guestPeer.connect(hostPeerId, { reliable: true });
+        hostConnection = conn;
+        attachConnectionListeners(conn, false);
+        startGuestDriftMonitor();
+      });
+
+      guestPeer.on("error", () => {
+        updateHeaderStatus();
+      });
+    } else {
+      updateHeaderStatus();
+    }
+  });
+}
+
+function handleIncomingPacket(data, senderConn) {
+  if (!data || !data.type) return;
+
+  if (data.type === "join") {
+    if (data.sender && data.sender !== currentUser) {
+      addSystemMessage(`${data.sender} joined the GC`);
+    }
+    if (isRoomHost) {
+      broadcastPacket(data, senderConn);
+    }
+    return;
+  }
+
+  if (data.type === "chat") {
+    if (!data.text) return;
+    renderMessage({
+      sender: data.sender || "@guest",
+      text: data.text,
+      time: data.time || getTimeNow(),
+      isMe: false
+    });
+    saveMessageLocally({
+      sender: data.sender || "@guest",
+      text: data.text,
+      time: data.time || getTimeNow()
+    });
+    if (isRoomHost) {
+      broadcastPacket(data, senderConn);
+    }
+    return;
+  }
+
+  if (data.type === "ready") {
+    if (data.text) {
+      addSystemMessage(data.text);
+    }
+    if (isRoomHost) {
+      broadcastPacket(data, senderConn);
+    }
+    return;
+  }
+
+  if (data.type === "media_state") {
+    latestHostPlayback = data;
+    if (data.mediaType === "youtube" && data.src) {
+      applyRemoteEmbed(data.src);
+    } else if (data.mediaType === "url" && data.src) {
+      applyRemoteVideoUrl(data.src, data.action, data.time, data.sentAt);
+    } else if (data.mediaType === "local" && data.fileName) {
+      addSystemMessage(
+        `Host loaded local file "${data.fileName}" — pick the same file via 📁 Phone File to sync.`
+      );
+    }
+    return;
+  }
+
+  if (data.type === "playback") {
+    latestHostPlayback = data;
+    applyRemotePlaybackEvent(data);
+  }
+}
+
+// --- PLAYBACK SYNC & 1.15x CATCH-UP ENGINE ---
+
+function broadcastPlayback(action) {
+  if (!isRoomHost || isApplyingRemoteSync) return;
+  if (activeMediaState.type === "youtube") return;
+
+  broadcastPacket({
+    type: "playback",
+    action, // "play" | "pause" | "seek"
+    time: localVideo.currentTime || 0,
+    sentAt: Date.now()
+  });
+}
+
+function startHostHeartbeat() {
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = setInterval(() => {
+    if (!isRoomHost) return;
+    if (activeMediaState.type === "local" || activeMediaState.type === "url") {
+      broadcastPacket({
+        type: "playback",
+        action: localVideo.paused ? "pause" : "play",
+        time: localVideo.currentTime || 0,
+        sentAt: Date.now()
+      });
+    }
+  }, 2000);
+}
+
+function computeExpectedHostTime(pkt) {
+  if (!pkt) return 0;
+  const elapsedSec =
+    pkt.action === "play" ? Math.max(0, (Date.now() - (pkt.sentAt || Date.now())) / 1000) : 0;
+  return (pkt.time || 0) + elapsedSec;
+}
+
+function applyRemoteEmbed(embedUrl) {
+  if (!embedUrl) return;
+  if (watchDock.classList.contains("hidden")) {
+    watchDock.classList.remove("hidden");
+    toggleWatchBtn.classList.add("active");
+  }
+  activeMediaState = { type: "youtube", src: embedUrl, fileName: "", savedTime: 0 };
+  videoPlaceholder.classList.add("hidden");
+  localVideo.classList.add("hidden");
+  embedFrame.classList.remove("hidden");
+  if (embedFrame.src !== embedUrl) {
+    embedFrame.src = embedUrl;
+  }
+}
+
+function applyRemoteVideoUrl(url, action, time, sentAt) {
+  if (!url) return;
+  if (watchDock.classList.contains("hidden")) {
+    watchDock.classList.remove("hidden");
+    toggleWatchBtn.classList.add("active");
+  }
+  activeMediaState = { type: "url", src: url, fileName: "", savedTime: time || 0 };
+  videoPlaceholder.classList.add("hidden");
+  embedFrame.classList.add("hidden");
+  localVideo.classList.remove("hidden");
+
+  isApplyingRemoteSync = true;
+  if (localVideo.src !== url) {
+    localVideo.src = url;
+    localVideo.load();
+  }
+  const targetTime = computeExpectedHostTime({ action, time, sentAt });
+  if (typeof targetTime === "number" && !Number.isNaN(targetTime)) {
+    localVideo.currentTime = targetTime;
+  }
+  if (action === "play") {
+    localVideo.play().catch(() => {});
+  } else if (action === "pause") {
+    localVideo.pause();
+  }
+  setTimeout(() => {
+    isApplyingRemoteSync = false;
+  }, 250);
+}
+
+function applyRemotePlaybackEvent(pkt, forceSnap = false) {
+  if (isRoomHost) return;
+  if (activeMediaState.type !== "local" && activeMediaState.type !== "url") return;
+  if (!localVideo.src) return;
+
+  const expectedTime = computeExpectedHostTime(pkt);
+  const current = localVideo.currentTime || 0;
+  const diff = expectedTime - current; // positive means guest is behind host
+
+  isApplyingRemoteSync = true;
+
+  if (pkt.action === "pause") {
+    localVideo.playbackRate = 1.0;
+    if (!localVideo.paused) {
+      localVideo.pause();
+    }
+    if (forceSnap || Math.abs(diff) > 0.5) {
+      localVideo.currentTime = expectedTime;
+    }
+  } else if (pkt.action === "play" || pkt.action === "seek") {
+    if (forceSnap || Math.abs(diff) > 2.5 || pkt.action === "seek") {
+      localVideo.currentTime = expectedTime;
+      localVideo.playbackRate = 1.0;
+    } else if (diff > 0.3) {
+      // Smoothly catch up at 1.15x without jarring jumps
+      localVideo.playbackRate = 1.15;
+    } else if (diff < -0.5) {
+      localVideo.currentTime = expectedTime;
+      localVideo.playbackRate = 1.0;
+    } else {
+      localVideo.playbackRate = 1.0;
+    }
+
+    if (pkt.action === "play" && localVideo.paused) {
+      localVideo.play().catch(() => {});
+    }
+  }
+
+  setTimeout(() => {
+    isApplyingRemoteSync = false;
+  }, 250);
+}
+
+function startGuestDriftMonitor() {
+  if (driftCheckTimer) clearInterval(driftCheckTimer);
+  driftCheckTimer = setInterval(() => {
+    if (isRoomHost || !latestHostPlayback) return;
+    if (activeMediaState.type !== "local" && activeMediaState.type !== "url") return;
+    if (!localVideo.src) return;
+
+    const expectedTime = computeExpectedHostTime(latestHostPlayback);
+    const diff = expectedTime - (localVideo.currentTime || 0);
+
+    if (latestHostPlayback.action === "play" && !localVideo.paused) {
+      if (diff > 2.5) {
+        isApplyingRemoteSync = true;
+        localVideo.currentTime = expectedTime;
+        localVideo.playbackRate = 1.0;
+        setTimeout(() => {
+          isApplyingRemoteSync = false;
+        }, 200);
+      } else if (diff > 0.3) {
+        localVideo.playbackRate = 1.15;
+      } else if (localVideo.playbackRate !== 1.0) {
+        localVideo.playbackRate = 1.0;
+      }
+    } else if (localVideo.playbackRate !== 1.0) {
+      localVideo.playbackRate = 1.0;
+    }
+  }, 2000);
+}
+
+localVideo.addEventListener("play", () => broadcastPlayback("play"));
+localVideo.addEventListener("pause", () => broadcastPlayback("pause"));
+localVideo.addEventListener("seeked", () => broadcastPlayback("seek"));
+
+syncNowBtn.addEventListener("click", () => {
+  if (latestHostPlayback) {
+    applyRemotePlaybackEvent(latestHostPlayback, true);
+    addSystemMessage("Snapped video to host timestamp.");
+  }
+});
 
 // --- ROOM & AUTH ---
 
@@ -148,10 +536,12 @@ enterGcBtn.addEventListener("click", () => {
 
   loadSavedMessages();
   addSystemMessage(`${currentUser} logged on to ${currentRoom}`);
+  connectToRoom(currentRoom);
 });
 
 // Leave GC & Free Memory
 leaveGcBtn.addEventListener("click", () => {
+  cleanupPeerConnection();
   releaseMediaMemory({ keepBlobRef: false });
   filePicker.value = "";
   urlInput.value = "";
@@ -159,6 +549,7 @@ leaveGcBtn.addEventListener("click", () => {
   // Reset watch dock & ready state
   watchDock.classList.add("hidden");
   toggleWatchBtn.classList.remove("active");
+  syncNowBtn.classList.add("hidden");
   readyBtn.setAttribute("data-ready", "false");
   readyBtn.classList.remove("is-ready");
   readyBtn.textContent = "⏳ Not Ready";
@@ -204,6 +595,9 @@ toggleWatchBtn.addEventListener("click", () => {
         localVideo.src = activeMediaState.src;
         localVideo.currentTime = activeMediaState.savedTime || 0;
       }
+      if (!isRoomHost && latestHostPlayback) {
+        applyRemotePlaybackEvent(latestHostPlayback, true);
+      }
     }
   }
 });
@@ -221,6 +615,7 @@ filePicker.addEventListener("change", (e) => {
   activeMediaState = {
     type: "local",
     src: activeBlobUrl,
+    fileName: file.name,
     savedTime: 0
   };
 
@@ -230,6 +625,20 @@ filePicker.addEventListener("change", (e) => {
   localVideo.load();
 
   addSystemMessage(`${currentUser} loaded local file: ${file.name}`);
+
+  if (isRoomHost) {
+    broadcastPacket({
+      type: "media_state",
+      mediaType: "local",
+      src: "",
+      fileName: file.name,
+      action: "pause",
+      time: 0,
+      sentAt: Date.now()
+    });
+  } else if (latestHostPlayback) {
+    applyRemotePlaybackEvent(latestHostPlayback, true);
+  }
 });
 
 // Load YouTube or Direct MP4 Link
@@ -251,21 +660,47 @@ loadUrlBtn.addEventListener("click", () => {
     activeMediaState = {
       type: "youtube",
       src: embedUrl,
+      fileName: "",
       savedTime: 0
     };
     embedFrame.classList.remove("hidden");
     embedFrame.src = embedUrl;
     addSystemMessage(`${currentUser} queued a YouTube video`);
+
+    if (isRoomHost) {
+      broadcastPacket({
+        type: "media_state",
+        mediaType: "youtube",
+        src: embedUrl,
+        fileName: "",
+        action: "play",
+        time: 0,
+        sentAt: Date.now()
+      });
+    }
   } else {
     activeMediaState = {
       type: "url",
       src: url,
+      fileName: "",
       savedTime: 0
     };
     localVideo.classList.remove("hidden");
     localVideo.src = url;
     localVideo.load();
     addSystemMessage(`${currentUser} queued a video link`);
+
+    if (isRoomHost) {
+      broadcastPacket({
+        type: "media_state",
+        mediaType: "url",
+        src: url,
+        fileName: "",
+        action: "pause",
+        time: 0,
+        sentAt: Date.now()
+      });
+    }
   }
 
   urlInput.value = "";
@@ -280,11 +715,17 @@ readyBtn.addEventListener("click", () => {
   readyBtn.classList.toggle("is-ready", nextState);
   readyBtn.textContent = nextState ? "✅ Ready" : "⏳ Not Ready";
 
-  addSystemMessage(
-    nextState
-      ? `${currentUser} is cached & READY for movie night`
-      : `${currentUser} is still buffering...`
-  );
+  const statusText = nextState
+    ? `${currentUser} is cached & READY for movie night`
+    : `${currentUser} is still buffering...`;
+
+  addSystemMessage(statusText);
+  broadcastPacket({
+    type: "ready",
+    sender: currentUser,
+    ready: nextState,
+    text: statusText
+  });
 });
 
 // --- CHAT MESSAGING ---
@@ -346,6 +787,10 @@ function sendMessage() {
 
   renderMessage({ ...msgData, isMe: true });
   saveMessageLocally(msgData);
+  broadcastPacket({
+    type: "chat",
+    ...msgData
+  });
   msgInput.value = "";
 }
 
@@ -376,5 +821,6 @@ function loadSavedMessages() {
 
 // Clean up active video blob URL if the tab/browser is closed
 window.addEventListener("beforeunload", () => {
+  cleanupPeerConnection();
   releaseMediaMemory({ keepBlobRef: false });
 });
