@@ -73,12 +73,15 @@ jobs:
             "appVersionCode": 1
           }
           EOF
-          yes "" | bubblewrap update --skipPwaValidation
+          bubblewrap update --skipVersionUpgrade
 
       - name: Build APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: loopy123
+          BUBBLEWRAP_KEY_PASSWORD: loopy123
         run: |
           cd android-build
-          printf "loopy123\nloopy123\n" | bubblewrap build --skipPwaValidation
+          bubblewrap build --skipPwaValidation
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
