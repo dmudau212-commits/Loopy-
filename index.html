@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=2" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -52,6 +52,9 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="copy-code-btn" class="copy-pill" title="Copy Room Code">
+          📋 Code
+        </button>
         <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">
           🎬 Watch
         </button>
@@ -64,7 +67,7 @@
     <!-- COLLAPSIBLE SPLIT-SCREEN VIDEO DOCK -->
     <section id="watch-dock" class="watch-dock hidden">
       <div class="video-wrapper">
-        <video id="local-video" controls playsinline></video>
+        <video id="local-video" class="hidden" controls playsinline></video>
         <iframe id="embed-frame" class="hidden" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
         <div id="video-placeholder" class="video-placeholder">
           <p>Load a local movie file or paste a video link below</p>
@@ -98,7 +101,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=2"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
