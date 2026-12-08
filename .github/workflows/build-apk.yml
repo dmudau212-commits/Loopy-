@@ -54,7 +54,7 @@ jobs:
           cat <<EOF > twa-manifest.json
           {
             "packageId": "app.vercel.loopy_app.twa",
-            "host": "loopy-app.vercel.app",
+            "host": "loopy-2o8loaalt-marco-diaz-s-projects.vercel.app",
             "name": "Loopy — Watch & Chat",
             "launcherName": "Loopy",
             "display": "standalone",
@@ -73,7 +73,7 @@ jobs:
             "appVersionCode": 1
           }
           EOF
-          bubblewrap update --skipPwaValidation
+          yes "" | bubblewrap update --skipPwaValidation
 
       - name: Build APK
         run: |
