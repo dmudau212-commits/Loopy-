@@ -79,6 +79,7 @@
         </label>
         <input type="text" id="url-input" placeholder="Paste YouTube or .mp4 link..." />
         <button type="button" id="load-url-btn" class="mini-btn">Load</button>
+        <button type="button" id="sync-now-btn" class="sync-btn hidden" title="Snap to Host Timestamp">🔄 Sync</button>
         <button type="button" id="ready-btn" class="ready-btn" data-ready="false">⏳ Not Ready</button>
       </div>
     </section>
@@ -96,6 +97,7 @@
 
   </div>
 
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="app.js"></script>
   <script>
     if ("serviceWorker" in navigator) {
