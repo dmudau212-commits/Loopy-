@@ -12,6 +12,7 @@ let heartbeatTimer = null;
 let driftCheckTimer = null;
 let isApplyingRemoteSync = false;
 let latestHostPlayback = null; // { action, time, sentAt, type, src, fileName }
+const seenPacketIds = new Set();
 
 // Memory management trackers
 let activeBlobUrl = null;
@@ -40,6 +41,7 @@ const enterGcBtn = document.getElementById("enter-gc-btn");
 const gcAvatar = document.getElementById("gc-avatar");
 const gcTitle = document.getElementById("gc-title");
 const gcStatus = document.getElementById("gc-status");
+const copyCodeBtn = document.getElementById("copy-code-btn");
 const toggleWatchBtn = document.getElementById("toggle-watch-btn");
 const leaveGcBtn = document.getElementById("leave-gc-btn");
 const watchDock = document.getElementById("watch-dock");
@@ -119,6 +121,21 @@ function restoreLastProfile() {
   } catch (_) {}
 }
 
+function makePacketId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function markPacketSeen(id) {
+  if (!id) return false;
+  if (seenPacketIds.has(id)) return true;
+  seenPacketIds.add(id);
+  if (seenPacketIds.size > 400) {
+    const oldest = seenPacketIds.values().next().value;
+    seenPacketIds.delete(oldest);
+  }
+  return false;
+}
+
 // --- PEERJS ROOM & SYNC NETWORKING ---
 
 function updateHeaderStatus() {
@@ -160,6 +177,7 @@ function cleanupPeerConnection() {
   }
   isRoomHost = false;
   latestHostPlayback = null;
+  seenPacketIds.clear();
 }
 
 function broadcastPacket(packet, excludeConn = null) {
@@ -179,8 +197,10 @@ function attachConnectionListeners(conn, fromHostSide) {
   conn.on("open", () => {
     updateHeaderStatus();
 
-    // Send hello / join notice
+    const joinId = makePacketId();
+    markPacketSeen(joinId);
     conn.send({
+      id: joinId,
       type: "join",
       sender: currentUser,
       gcName: currentGcName
@@ -189,6 +209,7 @@ function attachConnectionListeners(conn, fromHostSide) {
     // If hosting and a media stream is already loaded, share its current state with the newcomer
     if (fromHostSide && activeMediaState.type) {
       conn.send({
+        id: makePacketId(),
         type: "media_state",
         mediaType: activeMediaState.type,
         src: activeMediaState.type === "local" ? "" : activeMediaState.src,
@@ -270,6 +291,7 @@ function connectToRoom(roomCode) {
 
 function handleIncomingPacket(data, senderConn) {
   if (!data || !data.type) return;
+  if (data.id && markPacketSeen(data.id)) return;
 
   if (data.type === "join") {
     if (data.sender && data.sender !== currentUser) {
@@ -283,17 +305,13 @@ function handleIncomingPacket(data, senderConn) {
 
   if (data.type === "chat") {
     if (!data.text) return;
-    renderMessage({
-      sender: data.sender || "@guest",
-      text: data.text,
-      time: data.time || getTimeNow(),
-      isMe: false
-    });
-    saveMessageLocally({
+    const msgObj = {
       sender: data.sender || "@guest",
       text: data.text,
       time: data.time || getTimeNow()
-    });
+    };
+    renderMessage({ ...msgObj, isMe: false });
+    saveMessageLocally(msgObj);
     if (isRoomHost) {
       broadcastPacket(data, senderConn);
     }
@@ -337,6 +355,7 @@ function broadcastPlayback(action) {
   if (activeMediaState.type === "youtube") return;
 
   broadcastPacket({
+    id: makePacketId(),
     type: "playback",
     action, // "play" | "pause" | "seek"
     time: localVideo.currentTime || 0,
@@ -350,6 +369,7 @@ function startHostHeartbeat() {
     if (!isRoomHost) return;
     if (activeMediaState.type === "local" || activeMediaState.type === "url") {
       broadcastPacket({
+        id: makePacketId(),
         type: "playback",
         action: localVideo.paused ? "pause" : "play",
         time: localVideo.currentTime || 0,
@@ -509,6 +529,14 @@ genCodeBtn.addEventListener("click", generateRoomCode);
 generateRoomCode();
 restoreLastProfile();
 
+copyCodeBtn.addEventListener("click", () => {
+  if (!currentRoom) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(currentRoom).catch(() => {});
+  }
+  addSystemMessage(`Room code ${currentRoom} ready to share with your GC.`);
+});
+
 // Log On to GC
 enterGcBtn.addEventListener("click", () => {
   const rawUser = usernameInput.value.trim().replace(/^@+/, "");
@@ -583,6 +611,7 @@ toggleWatchBtn.addEventListener("click", () => {
     // Restore active stream if one was loaded before hiding
     if (activeMediaState.type === "youtube" && activeMediaState.src) {
       videoPlaceholder.classList.add("hidden");
+      localVideo.classList.add("hidden");
       embedFrame.classList.remove("hidden");
       embedFrame.src = activeMediaState.src;
     } else if (
@@ -590,6 +619,7 @@ toggleWatchBtn.addEventListener("click", () => {
       activeMediaState.src
     ) {
       videoPlaceholder.classList.add("hidden");
+      embedFrame.classList.add("hidden");
       localVideo.classList.remove("hidden");
       if (localVideo.src !== activeMediaState.src) {
         localVideo.src = activeMediaState.src;
@@ -620,6 +650,7 @@ filePicker.addEventListener("change", (e) => {
   };
 
   videoPlaceholder.classList.add("hidden");
+  embedFrame.classList.add("hidden");
   localVideo.classList.remove("hidden");
   localVideo.src = activeBlobUrl;
   localVideo.load();
@@ -628,6 +659,7 @@ filePicker.addEventListener("change", (e) => {
 
   if (isRoomHost) {
     broadcastPacket({
+      id: makePacketId(),
       type: "media_state",
       mediaType: "local",
       src: "",
@@ -663,12 +695,14 @@ loadUrlBtn.addEventListener("click", () => {
       fileName: "",
       savedTime: 0
     };
+    localVideo.classList.add("hidden");
     embedFrame.classList.remove("hidden");
     embedFrame.src = embedUrl;
     addSystemMessage(`${currentUser} queued a YouTube video`);
 
     if (isRoomHost) {
       broadcastPacket({
+        id: makePacketId(),
         type: "media_state",
         mediaType: "youtube",
         src: embedUrl,
@@ -685,6 +719,7 @@ loadUrlBtn.addEventListener("click", () => {
       fileName: "",
       savedTime: 0
     };
+    embedFrame.classList.add("hidden");
     localVideo.classList.remove("hidden");
     localVideo.src = url;
     localVideo.load();
@@ -692,6 +727,7 @@ loadUrlBtn.addEventListener("click", () => {
 
     if (isRoomHost) {
       broadcastPacket({
+        id: makePacketId(),
         type: "media_state",
         mediaType: "url",
         src: url,
@@ -721,6 +757,7 @@ readyBtn.addEventListener("click", () => {
 
   addSystemMessage(statusText);
   broadcastPacket({
+    id: makePacketId(),
     type: "ready",
     sender: currentUser,
     ready: nextState,
@@ -734,13 +771,19 @@ function getTimeNow() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+function scrollChatToBottom() {
+  requestAnimationFrame(() => {
+    chatFeed.scrollTop = chatFeed.scrollHeight;
+  });
+}
+
 function addSystemMessage(text) {
   const div = document.createElement("div");
   div.className = "system-pill";
   div.textContent = text;
   chatFeed.appendChild(div);
   trimChatDomNodes();
-  chatFeed.scrollTop = chatFeed.scrollHeight;
+  scrollChatToBottom();
 }
 
 function renderMessage({ sender, text, time, isMe }) {
@@ -765,7 +808,7 @@ function renderMessage({ sender, text, time, isMe }) {
 
   chatFeed.appendChild(bubble);
   trimChatDomNodes();
-  chatFeed.scrollTop = chatFeed.scrollHeight;
+  scrollChatToBottom();
 }
 
 // Keep DOM element count capped so long movie nights never slow down scrolling
@@ -785,9 +828,13 @@ function sendMessage() {
     time: getTimeNow()
   };
 
+  const packetId = makePacketId();
+  markPacketSeen(packetId);
+
   renderMessage({ ...msgData, isMe: true });
   saveMessageLocally(msgData);
   broadcastPacket({
+    id: packetId,
     type: "chat",
     ...msgData
   });
