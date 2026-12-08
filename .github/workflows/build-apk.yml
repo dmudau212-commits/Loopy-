@@ -35,7 +35,13 @@ jobs:
 
       - name: Initialize TWA project
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          if [ ! -e "${ANDROID_HOME}/cmdline-tools/latest" ]; then
+            LATEST_DIR=$(find "${ANDROID_HOME}/cmdline-tools" -maxdepth 1 -mindepth 1 -type d | head -n 1)
+            if [ -n "$LATEST_DIR" ]; then
+              ln -s "$LATEST_DIR" "${ANDROID_HOME}/cmdline-tools/latest"
+            fi
+          fi
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           mkdir -p ~/.bubblewrap android-build
           cat <<EOF > ~/.bubblewrap/config.json
           {
@@ -67,7 +73,7 @@ jobs:
             "appVersionCode": 1
           }
           EOF
-          bubblewrap update --skipPwaValidation || true
+          bubblewrap update --skipPwaValidation
 
       - name: Build APK
         run: |
