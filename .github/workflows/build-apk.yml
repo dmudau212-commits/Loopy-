@@ -35,19 +35,24 @@ jobs:
 
       - name: Initialize TWA project
         run: |
-          if [ ! -e "${ANDROID_HOME}/cmdline-tools/latest" ]; then
-            LATEST_DIR=$(find "${ANDROID_HOME}/cmdline-tools" -maxdepth 1 -mindepth 1 -type d | head -n 1)
+          SDK_DIR="${ANDROID_HOME}"
+          if [ ! -e "${SDK_DIR}/cmdline-tools/latest" ]; then
+            LATEST_DIR=$(find "${SDK_DIR}/cmdline-tools" -maxdepth 1 -mindepth 1 -type d | head -n 1)
             if [ -n "$LATEST_DIR" ]; then
-              ln -s "$LATEST_DIR" "${ANDROID_HOME}/cmdline-tools/latest"
+              ln -s "$LATEST_DIR" "${SDK_DIR}/cmdline-tools/latest"
             fi
           fi
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+          mkdir -p "${SDK_DIR}/tools"
+          if [ ! -e "${SDK_DIR}/tools/bin" ] && [ -d "${SDK_DIR}/cmdline-tools/latest/bin" ]; then
+            ln -s "${SDK_DIR}/cmdline-tools/latest/bin" "${SDK_DIR}/tools/bin"
+          fi
+          yes | "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "${SDK_DIR}/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "build-tools;34.0.0" "platforms;android-34"
           mkdir -p ~/.bubblewrap ~/.config/bubblewrap android-build
           cat <<EOF > ~/.bubblewrap/config.json
           {
             "jdkPath": "${JAVA_HOME}",
-            "androidSdkPath": "${ANDROID_HOME}"
+            "androidSdkPath": "${SDK_DIR}"
           }
           EOF
           cp ~/.bubblewrap/config.json ~/.config/bubblewrap/config.json
