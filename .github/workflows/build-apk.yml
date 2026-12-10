@@ -57,4 +57,37 @@ jobs:
           {
             "packageId": "app.vercel.loopy_app.twa",
             "host": "loopy-2o8loaalt-marco-diaz-s-projects.vercel.app",
-            "
+            "name": "Loopy — Watch & Chat",
+            "launcherName": "Loopy",
+            "display": "standalone",
+            "themeColor": "#00a884",
+            "navigationColor": "#0b141a",
+            "backgroundColor": "#0b141a",
+            "startUrl": "/",
+            "iconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
+            "maskableIconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
+            "splashScreenFadeOutDuration": 300,
+            "signingKey": {
+              "path": "./keystore.jks",
+              "alias": "loopy"
+            },
+            "appVersionName": "0.1.0-beta",
+            "appVersionCode": 1
+          }
+          EOF
+          bubblewrap update --skipVersionUpgrade
+
+      - name: Build APK
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: loopy123
+          BUBBLEWRAP_KEY_PASSWORD: loopy123
+        run: |
+          cd android-build
+          bubblewrap build --skipPwaValidation
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: loopy-beta-apk
+          path: android-build/**/*.apk
+          if-no-files-found: error
