@@ -72,6 +72,7 @@ jobs:
             "iconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
             "maskableIconUrl": "https://placehold.co/512x512/00a884/0b141a/png?text=L",
             "splashScreenFadeOutDuration": 300,
+            "enableNotifications": false,
             "signingKey": {
               "path": "./keystore.jks",
               "alias": "loopy"
@@ -88,6 +89,9 @@ jobs:
           BUBBLEWRAP_KEY_PASSWORD: loopy123
         run: |
           cd android-build
+          if [ -f app/build.gradle ]; then
+            sed -i 's/enableNotifications:[[:space:]]*,/enableNotifications: false,/g' app/build.gradle
+          fi
           bubblewrap build --skipPwaValidation
 
       - name: Upload APK artifact
