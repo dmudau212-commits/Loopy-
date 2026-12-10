@@ -1,4 +1,4 @@
-// === Complete Loopy Sync + Ready-Gate + Timestamp Link Engine ===
+// === Complete Loopy Sync +  +  Link Engine ===
 const loopySync = {
   isHost: false,
   isReady: false,
