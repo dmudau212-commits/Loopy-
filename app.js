@@ -1,155 +1,273 @@
-// === Loopy Ready-Gate + 0:01 Hold + Host Clock & Timestamp Sync ===
+// === Complete Loopy Sync + Ready-Gate + Timestamp Link Engine ===
 const loopySync = {
   isHost: false,
   isReady: false,
   hostStarted: false,
-  hostStartEpoch: null, // Timestamp (ms) when host pressed Play
-  pausedOffsetSec: 0,   // Accumulated seconds if host pauses/resumes
+  hostStartEpoch: null,
+  pausedOffsetSec: 0,
   baseUrl: "",
   holdTimer: null,
+  sendPeerMessage: null, // Plug in your existing P2P/WebRTC send function
 
-  // 1. Call when a video URL or local file is loaded
-  setMediaSource(url, isHostRole = false) {
+  // Initialize once with your existing DOM elements and P2P send function
+  init({ videoEl, iframeEl, sendFn, logChat }) {
+    this.videoEl = videoEl;
+    this.iframeEl = iframeEl;
+    this.sendPeerMessage = sendFn;
+    this.logChat = logChat || (() => {});
+  },
+
+  // 1. Load Link (Direct .mp4/.webm, YouTube, or General Movie Website)
+  loadLink(rawUrl, { isHostRole = this.isHost, broadcast = true } = {}) {
+    const url = (rawUrl || "").trim();
+    if (!url) return;
+
     this.isHost = isHostRole;
     this.isReady = false;
     this.hostStarted = false;
     this.hostStartEpoch = null;
     this.pausedOffsetSec = 0;
-    this.baseUrl = url || "";
+    this.baseUrl = url;
     this.stopReadyHold();
-  },
 
-  // 2. Call when user toggles the Ready button
-  setReady(readyState, videoEl, iframeEl) {
-    this.isReady = readyState;
-    if (this.isReady && !this.hostStarted) {
-      this.startReadyHold(videoEl, iframeEl);
+    if (this.isDirectVideoFile(url)) {
+      if (this.iframeEl) {
+        this.iframeEl.hidden = true;
+        this.iframeEl.src = "about:blank";
+      }
+      if (this.videoEl) {
+        this.videoEl.hidden = false;
+        this.videoEl.src = url;
+        this.videoEl.load();
+      }
     } else {
-      this.stopReadyHold(videoEl);
+      if (this.videoEl) {
+        this.videoEl.pause();
+        this.videoEl.hidden = true;
+        this.videoEl.removeAttribute("src");
+      }
+      if (this.iframeEl) {
+        this.iframeEl.hidden = false;
+        this.iframeEl.src = this.normalizeEmbedUrl(url);
+      }
+    }
+
+    if (broadcast && this.sendPeerMessage) {
+      this.sendPeerMessage({ type: "LOAD_LINK", url });
     }
   },
 
-  // Keeps stream warm at 0:00-0:01 without reloading iframes
-  startReadyHold(videoEl, iframeEl) {
+  // 2. Ready Toggle: Loops silently at 0:00-0:01 until Host presses Play
+  setReady(readyState) {
+    this.isReady = Boolean(readyState);
+
+    if (this.isReady && !this.hostStarted) {
+      this.startReadyHold();
+    } else {
+      this.stopReadyHold();
+    }
+
+    if (this.sendPeerMessage) {
+      this.sendPeerMessage({ type: "READY_STATE", ready: this.isReady });
+    }
+  },
+
+  startReadyHold() {
     this.stopReadyHold();
-    if (videoEl && !videoEl.hidden && videoEl.src) {
-      videoEl.muted = true;
-      videoEl.play().catch(() => {});
+    if (this.videoEl && !this.videoEl.hidden && this.videoEl.src) {
+      this.videoEl.muted = true;
+      this.videoEl.play().catch(() => {});
       this.holdTimer = setInterval(() => {
-        if (!this.hostStarted && videoEl.currentTime >= 1) {
-          videoEl.currentTime = 0;
+        if (!this.hostStarted && this.videoEl.currentTime >= 1) {
+          this.videoEl.currentTime = 0;
         }
       }, 200);
-    } else if (iframeEl && !iframeEl.hidden && this.isYouTube(this.baseUrl)) {
-      this.postYouTubeCommand(iframeEl, "seekTo", [0, true]);
-      this.postYouTubeCommand(iframeEl, "pauseVideo");
+    } else if (this.iframeEl && !this.iframeEl.hidden && this.isYouTube(this.baseUrl)) {
+      this.postYouTubeCommand("seekTo", [0, true]);
+      this.postYouTubeCommand("pauseVideo");
     }
   },
 
-  stopReadyHold(videoEl) {
+  stopReadyHold() {
     if (this.holdTimer) {
       clearInterval(this.holdTimer);
       this.holdTimer = null;
     }
-    if (videoEl && !videoEl.hidden) {
-      videoEl.muted = false;
+    if (this.videoEl && !this.videoEl.hidden) {
+      this.videoEl.muted = false;
     }
   },
 
-  // 3. Call when Host presses Play (broadcast this event to peers)
-  onHostPlay(videoEl, iframeEl) {
-    if (!this.hostStarted) {
-      this.hostStarted = true;
-      this.hostStartEpoch = Date.now();
-    }
-    this.stopReadyHold(videoEl);
+  // 3. Host Presses Play: Releases everyone's 0:01 hold and starts the live clock
+  onHostPlay({ broadcast = true, startEpoch = Date.now(), offsetSec = this.pausedOffsetSec } = {}) {
+    this.hostStarted = true;
+    this.hostStartEpoch = startEpoch;
+    this.pausedOffsetSec = offsetSec;
+    this.stopReadyHold();
 
-    if (videoEl && !videoEl.hidden && videoEl.src) {
-      videoEl.play().catch(() => {});
-    } else if (iframeEl && !iframeEl.hidden && this.isYouTube(this.baseUrl)) {
-      this.postYouTubeCommand(iframeEl, "playVideo");
+    if (this.videoEl && !this.videoEl.hidden && this.videoEl.src) {
+      this.videoEl.play().catch(() => {});
+    } else if (this.iframeEl && !this.iframeEl.hidden && this.isYouTube(this.baseUrl)) {
+      this.postYouTubeCommand("playVideo");
+    }
+
+    if (broadcast && this.isHost && this.sendPeerMessage) {
+      this.sendPeerMessage({
+        type: "HOST_PLAY",
+        hostStartEpoch: this.hostStartEpoch,
+        pausedOffsetSec: this.pausedOffsetSec
+      });
     }
   },
 
-  // Optional: Call if Host pauses (broadcast to peers)
-  onHostPause(videoEl, iframeEl) {
-    if (this.hostStarted && this.hostStartEpoch) {
-      this.pausedOffsetSec += Math.floor((Date.now() - this.hostStartEpoch) / 1000);
-      this.hostStarted = false;
-      this.hostStartEpoch = null;
+  // Host Presses Pause: Freezes the live clock
+  onHostPause({ broadcast = true, elapsedSec = null } = {}) {
+    const current = typeof elapsedSec === "number" ? elapsedSec : this.getHostElapsedSeconds();
+    this.hostStarted = false;
+    this.hostStartEpoch = null;
+    this.pausedOffsetSec = current;
+
+    if (this.videoEl && !this.videoEl.hidden) this.videoEl.pause();
+    if (this.iframeEl && !this.iframeEl.hidden && this.isYouTube(this.baseUrl)) {
+      this.postYouTubeCommand("pauseVideo");
     }
-    if (videoEl && !videoEl.hidden) videoEl.pause();
-    if (iframeEl && !iframeEl.hidden && this.isYouTube(this.baseUrl)) {
-      this.postYouTubeCommand(iframeEl, "pauseVideo");
+
+    if (broadcast && this.isHost && this.sendPeerMessage) {
+      this.sendPeerMessage({
+        type: "HOST_PAUSE",
+        pausedOffsetSec: this.pausedOffsetSec
+      });
     }
   },
 
-  // Calculate exact second the host is currently on
-  getHostElapsedSeconds(hostVideoEl = null) {
-    if (hostVideoEl && !hostVideoEl.hidden && !Number.isNaN(hostVideoEl.currentTime)) {
-      return Math.floor(hostVideoEl.currentTime);
+  getHostElapsedSeconds() {
+    if (this.isHost && this.videoEl && !this.videoEl.hidden && !Number.isNaN(this.videoEl.currentTime)) {
+      return Math.floor(this.videoEl.currentTime);
     }
-    const runningSec =
+    const running =
       this.hostStarted && this.hostStartEpoch
-        ? Math.floor((Date.now() - this.hostStartEpoch) / 1000)
+        ? Math.max(0, Math.floor((Date.now() - this.hostStartEpoch) / 1000))
         : 0;
-    return this.pausedOffsetSec + runningSec;
+    return this.pausedOffsetSec + running;
   },
 
-  // 4. Call when Guest taps the Sync button
-  syncToHost({ videoEl, iframeEl, hostTimestampSec, logChat }) {
-    const targetSec =
-      typeof hostTimestampSec === "number"
-        ? Math.floor(hostTimestampSec)
-        : this.getHostElapsedSeconds();
+  // 4. Guest Taps Sync: Snaps player or jumps via ?t= / ?start= timestamp link
+  onSyncButtonClick() {
+    if (this.isHost) {
+      const sec = this.getHostElapsedSeconds();
+      if (this.sendPeerMessage) {
+        this.sendPeerMessage({
+          type: "SYNC_STATE",
+          hostStarted: this.hostStarted,
+          hostStartEpoch: this.hostStartEpoch,
+          pausedOffsetSec: this.pausedOffsetSec,
+          targetSec: sec
+        });
+      }
+      this.logChat(`Broadcasted host timestamp (${this.formatTime(sec)}) to GC.`);
+      return;
+    }
 
-    this.stopReadyHold(videoEl);
+    if (this.sendPeerMessage) {
+      this.sendPeerMessage({ type: "SYNC_REQUEST" });
+    }
+    this.applyTimestampSync(this.getHostElapsedSeconds());
+  },
 
-    // Case A: Local Phone File or Direct .mp4/.webm <video>
-    if (videoEl && !videoEl.hidden && videoEl.src) {
-      const applySeek = () => {
-        videoEl.currentTime = targetSec;
-        if (this.hostStarted) videoEl.play().catch(() => {});
+  applyTimestampSync(targetSec) {
+    const sec = Math.max(0, Math.floor(targetSec));
+    this.stopReadyHold();
+
+    // Case A: Local file or direct .mp4/.webm <video>
+    if (this.videoEl && !this.videoEl.hidden && this.videoEl.src) {
+      const seekNow = () => {
+        this.videoEl.currentTime = sec;
+        if (this.hostStarted) this.videoEl.play().catch(() => {});
       };
-      if (videoEl.readyState >= 1) {
-        applySeek();
-      } else {
-        videoEl.addEventListener("loadedmetadata", applySeek, { once: true });
-      }
-      if (logChat) logChat(`Snapped video to host timestamp (${this.formatTime(targetSec)}).`);
+      if (this.videoEl.readyState >= 1) seekNow();
+      else this.videoEl.addEventListener("loadedmetadata", seekNow, { once: true });
+      this.logChat(`Snapped video to host timestamp (${this.formatTime(sec)}).`);
       return;
     }
 
-    // Case B: YouTube Embed (instant postMessage seek, or ?start= reload fallback)
-    if (iframeEl && !iframeEl.hidden && this.isYouTube(this.baseUrl)) {
-      this.postYouTubeCommand(iframeEl, "seekTo", [targetSec, true]);
-      if (this.hostStarted) {
-        this.postYouTubeCommand(iframeEl, "playVideo");
-      }
-      if (logChat) logChat(`Snapped YouTube to host timestamp (${this.formatTime(targetSec)}).`);
+    // Case B: YouTube Embed (instant seekTo via postMessage)
+    if (this.iframeEl && !this.iframeEl.hidden && this.isYouTube(this.baseUrl)) {
+      this.postYouTubeCommand("seekTo", [sec, true]);
+      if (this.hostStarted) this.postYouTubeCommand("playVideo");
+      this.logChat(`Snapped YouTube to host timestamp (${this.formatTime(sec)}).`);
       return;
     }
 
-    // Case C: General Website Link (append timestamp deep-link & reload iframe)
-    if (iframeEl && !iframeEl.hidden && this.baseUrl) {
-      iframeEl.src = this.buildTimestampUrl(this.baseUrl, targetSec);
-      if (logChat) {
-        logChat(`Synced link to host timestamp (${this.formatTime(targetSec)}).`);
+    // Case C: General Movie Website Link (reloads iframe with ?t=SECONDS#t=SECONDS)
+    if (this.iframeEl && !this.iframeEl.hidden && this.baseUrl) {
+      this.iframeEl.src = this.buildTimestampUrl(this.baseUrl, sec);
+      this.logChat(`Jumped link to host timestamp (${this.formatTime(sec)}).`);
+    }
+  },
+
+  // 5. Handle Incoming Peer Messages
+  handlePeerMessage(msg) {
+    if (!msg || !msg.type) return;
+
+    if (msg.type === "LOAD_LINK") {
+      this.loadLink(msg.url, { isHostRole: false, broadcast: false });
+    } else if (msg.type === "HOST_PLAY") {
+      this.onHostPlay({
+        broadcast: false,
+        startEpoch: msg.hostStartEpoch || Date.now(),
+        offsetSec: msg.pausedOffsetSec || 0
+      });
+    } else if (msg.type === "HOST_PAUSE") {
+      this.onHostPause({
+        broadcast: false,
+        elapsedSec: msg.pausedOffsetSec || 0
+      });
+    } else if (msg.type === "SYNC_REQUEST" && this.isHost) {
+      if (this.sendPeerMessage) {
+        this.sendPeerMessage({
+          type: "SYNC_STATE",
+          hostStarted: this.hostStarted,
+          hostStartEpoch: this.hostStartEpoch,
+          pausedOffsetSec: this.pausedOffsetSec,
+          targetSec: this.getHostElapsedSeconds()
+        });
       }
+    } else if (msg.type === "SYNC_STATE" && !this.isHost) {
+      this.hostStarted = Boolean(msg.hostStarted);
+      this.hostStartEpoch = msg.hostStartEpoch || null;
+      this.pausedOffsetSec = msg.pausedOffsetSec || 0;
+      this.applyTimestampSync(msg.targetSec ?? this.getHostElapsedSeconds());
     }
   },
 
   // --- Helpers ---
+  isDirectVideoFile(url) {
+    return /^blob:/i.test(url) || /\.(mp4|webm|ogg|mov)(\?.*)?$/i.test(url);
+  },
+
   isYouTube(url) {
     return /(?:youtube\.com|youtu\.be)/i.test(url || "");
   },
 
-  postYouTubeCommand(iframeEl, func, args = []) {
-    if (!iframeEl || !iframeEl.contentWindow) return;
-    iframeEl.contentWindow.postMessage(
-      JSON.stringify({ event: "command", func, args }),
-      "*"
-    );
+  normalizeEmbedUrl(url) {
+    try {
+      const u = new URL(url);
+      if (u.hostname.includes("youtu.be")) {
+        const id = u.pathname.replace("/", "");
+        return `https://www.youtube.com/embed/${id}?enablejsapi=1`;
+      }
+      if (u.hostname.includes("youtube.com") && u.pathname === "/watch") {
+        const id = u.searchParams.get("v");
+        if (id) return `https://www.youtube.com/embed/${id}?enablejsapi=1`;
+      }
+      if (u.hostname.includes("youtube.com") && u.pathname.startsWith("/embed/")) {
+        u.searchParams.set("enablejsapi", "1");
+        return u.toString();
+      }
+      return url;
+    } catch {
+      return url;
+    }
   },
 
   buildTimestampUrl(rawUrl, seconds) {
@@ -170,9 +288,13 @@ const loopySync = {
     }
   },
 
+  postYouTubeCommand(func, args = []) {
+    if (!this.iframeEl || !this.iframeEl.contentWindow) return;
+    this.iframeEl.contentWindow.postMessage(
+      JSON.stringify({ event: "command", func, args }),
+      "*"
+    );
+  },
+
   formatTime(totalSec) {
-    const mins = Math.floor(totalSec / 60);
-    const secs = String(totalSec % 60).padStart(2, "0");
-    return `${mins}:${secs}`;
-  }
-};
+    const mins = Math.floor(totalSec /
