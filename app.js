@@ -297,4 +297,8 @@ const loopySync = {
   },
 
   formatTime(totalSec) {
-    const mins = Math.floor(totalSec /
+    const mins = Math.floor(totalSec / 60);
+    const secs = String(totalSec % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+  }
+};
