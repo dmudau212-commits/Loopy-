@@ -61,7 +61,7 @@ jobs:
           cat <<EOF > twa-manifest.json
           {
             "packageId": "app.vercel.loopy_app.twa",
-            "host": "loopy-2o8loaalt-marco-diaz-s-projects.vercel.app",
+            "host": "loopy-indol.vercel.app",
             "name": "Loopy — Watch & Chat",
             "launcherName": "Loopy",
             "display": "standalone",
