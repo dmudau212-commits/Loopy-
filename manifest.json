@@ -2,7 +2,7 @@
   "name": "Loopy — Watch & Chat",
   "short_name": "Loopy",
   "description": "Watch movies together and chat in real time.",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0b141a",
   "theme_color": "#00a884",
