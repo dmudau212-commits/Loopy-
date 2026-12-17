@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -92,6 +92,9 @@
       <div class="system-pill">Welcome to the GC! Tap <b>🎬 Watch</b> above to open the movie player.</div>
     </main>
 
+    <!-- LIVE TYPING INDICATOR -->
+    <div id="typing-indicator" class="typing-indicator hidden"></div>
+
     <!-- MESSAGE COMPOSER -->
     <footer class="chat-composer">
       <input type="text" id="msg-input" placeholder="Message GC..." autocomplete="off" />
@@ -101,7 +104,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=2"></script>
+  <script src="app.js?v=3"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
