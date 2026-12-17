@@ -66,6 +66,7 @@
     hostStartEpoch: null,
     pausedOffsetSec: 0,
     baseUrl: "",
+    localFileName: "",
     holdTimer: null,
     videoEl: null,
     iframeEl: null,
@@ -81,16 +82,18 @@
       this.logChat = typeof logChat === "function" ? logChat : () => {};
     },
 
-    loadLink(rawUrl, { isHostRole = this.isHost, broadcast = true } = {}) {
+    loadLink(rawUrl, { isHostRole = this.isHost, broadcast = true, fileName = "" } = {}) {
       const url = (rawUrl || "").trim();
       if (!url) return;
 
+      const isBlob = /^blob:/i.test(url);
       this.isHost = Boolean(isHostRole);
       this.isReady = false;
       this.hostStarted = false;
       this.hostStartEpoch = null;
       this.pausedOffsetSec = 0;
-      this.baseUrl = url;
+      this.baseUrl = isBlob ? "" : url;
+      this.localFileName = isBlob ? fileName : "";
       this.stopReadyHold();
 
       if (this.placeholderEl) {
@@ -106,6 +109,10 @@
           this.videoEl.classList.remove("hidden");
           this.videoEl.src = url;
           this.videoEl.load();
+          if (!this.isHost && isBlob) {
+            this.videoEl.currentTime = 0;
+            this.videoEl.pause();
+          }
         }
       } else {
         if (this.videoEl) {
@@ -120,13 +127,17 @@
       }
 
       if (broadcast && this.sendPeerMessage) {
-        this.sendPeerMessage({ type: "LOAD_LINK", url });
+        if (isBlob && this.isHost) {
+          this.sendPeerMessage({ type: "HOST_LOCAL_FILE", fileName: fileName || "video" });
+        } else if (!isBlob) {
+          this.sendPeerMessage({ type: "LOAD_LINK", url });
+        }
       }
     },
 
     setReady(readyState) {
       this.isReady = Boolean(readyState);
-      if (this.isReady && !this.hostStarted) {
+      if (this.isReady && !this.hostStarted && !this.isHost) {
         this.startReadyHold();
       } else {
         this.stopReadyHold();
@@ -139,13 +150,14 @@
     startReadyHold() {
       this.stopReadyHold();
       if (this.videoEl && !this.videoEl.classList.contains("hidden") && this.videoEl.src) {
-        this.videoEl.muted = true;
-        this.videoEl.play().catch(() => {});
+        this.videoEl.currentTime = 0;
+        this.videoEl.pause();
         this.holdTimer = setInterval(() => {
-          if (!this.hostStarted && this.videoEl.currentTime >= 1) {
+          if (!this.hostStarted && !this.videoEl.paused) {
+            this.videoEl.pause();
             this.videoEl.currentTime = 0;
           }
-        }, 200);
+        }, 250);
       } else if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.isYouTube(this.baseUrl)) {
         this.postYouTubeCommand("seekTo", [0, true]);
         this.postYouTubeCommand("pauseVideo");
@@ -157,9 +169,6 @@
         clearInterval(this.holdTimer);
         this.holdTimer = null;
       }
-      if (this.videoEl && !this.videoEl.classList.contains("hidden")) {
-        this.videoEl.muted = false;
-      }
     },
 
     onHostPlay({ broadcast = true, startEpoch = Date.now(), offsetSec = this.pausedOffsetSec } = {}) {
@@ -169,6 +178,9 @@
       this.stopReadyHold();
 
       if (this.videoEl && !this.videoEl.classList.contains("hidden") && this.videoEl.src) {
+        if (!this.isHost && Math.abs((this.videoEl.currentTime || 0) - offsetSec) > 1.5) {
+          this.videoEl.currentTime = offsetSec;
+        }
         this.videoEl.play().catch(() => {});
       } else if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.isYouTube(this.baseUrl)) {
         this.postYouTubeCommand("playVideo");
@@ -234,48 +246,60 @@
       if (this.sendPeerMessage) {
         this.sendPeerMessage({ type: "SYNC_REQUEST" });
       }
-      this.applyTimestampSync(this.getHostElapsedSeconds());
+      this.logChat("Syncing to Host...");
     },
 
-    applyTimestampSync(targetSec) {
+    applyTimestampSync(targetSec, shouldPlay = this.hostStarted) {
       const sec = Math.max(0, Math.floor(targetSec));
       this.stopReadyHold();
 
       if (this.videoEl && !this.videoEl.classList.contains("hidden") && this.videoEl.src) {
         const seekNow = () => {
           this.videoEl.currentTime = sec;
-          if (this.hostStarted) this.videoEl.play().catch(() => {});
+          if (shouldPlay) {
+            this.videoEl.play().catch(() => {});
+          } else {
+            this.videoEl.pause();
+          }
         };
         if (this.videoEl.readyState >= 1) seekNow();
         else this.videoEl.addEventListener("loadedmetadata", seekNow, { once: true });
-        this.logChat(`Snapped video to host timestamp (${this.formatTime(sec)}).`);
+        this.logChat(
+          shouldPlay
+            ? `Synced to Host (${this.formatTime(sec)}) — playing.`
+            : `Synced to Host (${this.formatTime(sec)}) — waiting for Host to press Play.`
+        );
         return;
       }
 
       if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.isYouTube(this.baseUrl)) {
         this.postYouTubeCommand("seekTo", [sec, true]);
-        if (this.hostStarted) this.postYouTubeCommand("playVideo");
-        this.logChat(`Snapped YouTube to host timestamp (${this.formatTime(sec)}).`);
+        if (shouldPlay) this.postYouTubeCommand("playVideo");
+        else this.postYouTubeCommand("pauseVideo");
+        this.logChat(`Synced YouTube to Host (${this.formatTime(sec)}).`);
         return;
       }
 
       if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.baseUrl) {
         this.iframeEl.src = this.buildTimestampUrl(this.baseUrl, sec);
-        this.logChat(`Jumped link to host timestamp (${this.formatTime(sec)}).`);
+        this.logChat(`Jumped link to Host timestamp (${this.formatTime(sec)}).`);
       }
     },
 
     handlePeerMessage(msg) {
       if (!msg || !msg.type) return;
-      if (msg.type === "LOAD_LINK") {
+      if (msg.type === "HOST_LOCAL_FILE" && !this.isHost) {
+        this.hostStarted = false;
+        this.logChat(`Host loaded local file: "${msg.fileName}". Pick the same file from Phone File, tap Sync, and wait for Host to press Play.`);
+      } else if (msg.type === "LOAD_LINK" && !this.isHost) {
         this.loadLink(msg.url, { isHostRole: false, broadcast: false });
-      } else if (msg.type === "HOST_PLAY") {
+      } else if (msg.type === "HOST_PLAY" && !this.isHost) {
         this.onHostPlay({
           broadcast: false,
           startEpoch: msg.hostStartEpoch || Date.now(),
           offsetSec: msg.pausedOffsetSec || 0
         });
-      } else if (msg.type === "HOST_PAUSE") {
+      } else if (msg.type === "HOST_PAUSE" && !this.isHost) {
         this.onHostPause({
           broadcast: false,
           elapsedSec: msg.pausedOffsetSec || 0
@@ -292,7 +316,7 @@
         this.hostStarted = Boolean(msg.hostStarted);
         this.hostStartEpoch = msg.hostStartEpoch || null;
         this.pausedOffsetSec = msg.pausedOffsetSec || 0;
-        this.applyTimestampSync(msg.targetSec ?? this.getHostElapsedSeconds());
+        this.applyTimestampSync(msg.targetSec ?? this.getHostElapsedSeconds(), this.hostStarted);
       }
     },
 
@@ -387,6 +411,7 @@
     const readyBtn = document.getElementById("ready-btn");
 
     const chatFeed = document.getElementById("chat-feed");
+    const typingIndicator = document.getElementById("typing-indicator");
     const msgInput = document.getElementById("msg-input");
     const sendBtn = document.getElementById("send-btn");
 
@@ -395,6 +420,41 @@
     let currentRoom = "";
     let currentUser = "";
     let isRoomHost = false;
+
+    const typingUsers = new Set();
+    let isTypingLocal = false;
+    let typingStopTimer = null;
+
+    const SENDER_COLORS = ["#53bdeb", "#ff9f43", "#a29bfe", "#f368e0", "#1dd1a1", "#ffd166"];
+    function getUserColor(name) {
+      let hash = 0;
+      const str = String(name || "user");
+      for (let i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length];
+    }
+
+    function updateTypingBanner() {
+      if (!typingIndicator) return;
+      const list = Array.from(typingUsers);
+      if (list.length === 0) {
+        typingIndicator.textContent = "";
+        typingIndicator.classList.add("hidden");
+        return;
+      }
+      typingIndicator.textContent =
+        list.length === 1
+          ? `${list[0]} is typing...`
+          : `${list.join(", ")} are typing...`;
+      typingIndicator.classList.remove("hidden");
+    }
+
+    function sendTypingState(active) {
+      if (isTypingLocal === active) return;
+      isTypingLocal = active;
+      broadcast({ type: "TYPING", sender: currentUser || "guest", active });
+    }
 
     function makeCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -413,25 +473,47 @@
       if (roomCodeInput) roomCodeInput.value = makeCode();
     });
 
+    let scrollPending = false;
+    function scrollToBottom() {
+      if (!chatFeed || scrollPending) return;
+      scrollPending = true;
+      requestAnimationFrame(() => {
+        chatFeed.scrollTop = chatFeed.scrollHeight;
+        scrollPending = false;
+      });
+    }
+
     function appendSystemPill(text) {
       if (!chatFeed) return;
       const el = document.createElement("div");
       el.className = "system-pill";
       el.textContent = text;
       chatFeed.appendChild(el);
-      chatFeed.scrollTop = chatFeed.scrollHeight;
+      scrollToBottom();
     }
 
-    function appendChatBubble(sender, text, isMe) {
+    function appendChatBubble(sender, text, isMe, senderIsHost = false) {
       if (!chatFeed) return;
       const bubble = document.createElement("div");
       bubble.className = `msg-bubble ${isMe ? "me" : "other"}`;
 
       if (!isMe) {
+        const row = document.createElement("div");
+        row.className = "msg-sender-row";
+
         const senderEl = document.createElement("span");
         senderEl.className = "msg-sender";
+        senderEl.style.color = getUserColor(sender);
         senderEl.textContent = sender;
-        bubble.appendChild(senderEl);
+        row.appendChild(senderEl);
+
+        if (senderIsHost) {
+          const badge = document.createElement("span");
+          badge.className = "role-badge";
+          badge.textContent = "Host";
+          row.appendChild(badge);
+        }
+        bubble.appendChild(row);
       }
 
       const bodyEl = document.createElement("span");
@@ -445,7 +527,7 @@
       bubble.appendChild(timeEl);
 
       chatFeed.appendChild(bubble);
-      chatFeed.scrollTop = chatFeed.scrollHeight;
+      scrollToBottom();
     }
 
     function broadcast(payload) {
@@ -464,16 +546,35 @@
       if (!conn) return;
       conn.on("open", () => {
         if (!connections.includes(conn)) connections.push(conn);
-        appendSystemPill(`Connected peer (${connections.length} link${connections.length > 1 ? "s" : ""}).`);
-        if (isRoomHost && loopySync.baseUrl) {
-          conn.send({ type: "LOAD_LINK", url: loopySync.baseUrl });
+        conn.send({ type: "HELLO", sender: currentUser, isHost: isRoomHost });
+        if (isRoomHost) {
+          if (loopySync.baseUrl) {
+            conn.send({ type: "LOAD_LINK", url: loopySync.baseUrl });
+          } else if (loopySync.localFileName) {
+            conn.send({ type: "HOST_LOCAL_FILE", fileName: loopySync.localFileName });
+          }
         }
       });
 
       conn.on("data", (data) => {
         if (!data || !data.type) return;
+        if (data.type === "HELLO") {
+          conn._peerUser = data.sender || "Peer";
+          appendSystemPill(`${conn._peerUser}${data.isHost ? " (Host)" : ""} joined the GC.`);
+          return;
+        }
+        if (data.type === "TYPING") {
+          const name = data.sender || conn._peerUser || "Someone";
+          if (data.active) typingUsers.add(name);
+          else typingUsers.delete(name);
+          updateTypingBanner();
+          return;
+        }
         if (data.type === "CHAT") {
-          appendChatBubble(data.sender || "Peer", data.text || "", false);
+          const senderName = data.sender || conn._peerUser || "Peer";
+          typingUsers.delete(senderName);
+          updateTypingBanner();
+          appendChatBubble(senderName, data.text || "", false, Boolean(data.isHost));
           return;
         }
         if (data.type === "READY_STATE") {
@@ -484,6 +585,11 @@
       });
 
       conn.on("close", () => {
+        if (conn._peerUser) {
+          typingUsers.delete(conn._peerUser);
+          updateTypingBanner();
+          appendSystemPill(`${conn._peerUser} left the GC.`);
+        }
         connections = connections.filter((c) => c !== conn);
       });
     }
@@ -502,7 +608,7 @@
 
         peer.on("open", () => {
           if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${code} (Host)`;
-          appendSystemPill(`Room ${code} active. Share code with friends.`);
+          appendSystemPill(`Room ${code} active. You are Host.`);
         });
 
         peer.on("connection", (conn) => attachConnection(conn));
@@ -516,8 +622,8 @@
             } catch {}
             peer = new Peer();
             peer.on("open", () => {
-              if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${code}`;
-              const guestConn = peer.connect(cleanId);
+              if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${code} (Guest)`;
+              const guestConn = peer.connect(cleanId, { reliable: true });
               attachConnection(guestConn);
             });
             peer.on("error", (guestErr) => {
@@ -536,7 +642,7 @@
       videoEl: localVideo,
       iframeEl: embedFrame,
       placeholderEl: videoPlaceholder,
-      sendFn: (msg) => broadcast({ ...msg, sender: currentUser }),
+      sendFn: (msg) => broadcast({ ...msg, sender: currentUser, isHost: isRoomHost }),
       logChat: (txt) => appendSystemPill(txt)
     });
 
@@ -570,6 +676,9 @@
     });
 
     leaveGcBtn?.addEventListener("click", () => {
+      sendTypingState(false);
+      typingUsers.clear();
+      updateTypingBanner();
       loopySync.stopReadyHold();
       try {
         peer?.destroy();
@@ -607,8 +716,12 @@
       const file = e.target.files && e.target.files[0];
       if (!file) return;
       const blobUrl = URL.createObjectURL(file);
-      loopySync.loadLink(blobUrl, { isHostRole: isRoomHost, broadcast: true });
-      appendSystemPill(`Loaded local file: ${file.name}`);
+      loopySync.loadLink(blobUrl, { isHostRole: isRoomHost, broadcast: isRoomHost, fileName: file.name });
+      appendSystemPill(
+        isRoomHost
+          ? `Loaded local file: ${file.name}. Waiting for guests to pick their copy & tap Sync.`
+          : `Loaded local file: ${file.name}. Tap Ready or Sync and wait for Host to press Play.`
+      );
     });
 
     readyBtn?.addEventListener("click", () => {
@@ -642,12 +755,28 @@
       }
     });
 
+    msgInput?.addEventListener("input", () => {
+      if (msgInput.value.trim().length > 0) {
+        sendTypingState(true);
+        clearTimeout(typingStopTimer);
+        typingStopTimer = setTimeout(() => sendTypingState(false), 1800);
+      } else {
+        clearTimeout(typingStopTimer);
+        sendTypingState(false);
+      }
+    });
+
     function sendChatMessage() {
       const text = (msgInput?.value || "").trim();
       if (!text) return;
-      appendChatBubble(currentUser || "me", text, true);
-      broadcast({ type: "CHAT", sender: currentUser || "me", text });
-      if (msgInput) msgInput.value = "";
+      clearTimeout(typingStopTimer);
+      sendTypingState(false);
+      if (msgInput) {
+        msgInput.value = "";
+        msgInput.focus();
+      }
+      appendChatBubble(currentUser || "me", text, true, isRoomHost);
+      broadcast({ type: "CHAT", sender: currentUser || "me", text, isHost: isRoomHost });
     }
 
     sendBtn?.addEventListener("click", sendChatMessage);
