@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=3" />
+  <title>Loopy v1.0.0 — Watch & Chat</title>
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#00a884" />
+  <meta name="theme-color" content="#00e5a8" />
 </head>
 <body>
 
   <!-- SCREEN 1: USERNAME & GC ROOM ENTRY -->
   <div id="auth-screen" class="screen active">
-    <div class="auth-card">
+    <div class="auth-card glass">
       <div class="logo-badge">L</div>
-      <h1>Loopy</h1>
-      <p class="subtitle">Watch together. Text in real time. No tab switching.</p>
+      <h1>Loopy <span class="ver-pill">v1.0.0</span></h1>
+      <p class="subtitle">Watch together. Text in real time. Zero tab switching.</p>
 
       <div class="input-group">
         <label for="username-input">Choose a Username</label>
@@ -39,11 +39,11 @@
     </div>
   </div>
 
-  <!-- SCREEN 2: MAIN WHATSAPP-STYLE GC + SPLIT-SCREEN PLAYER -->
+  <!-- SCREEN 2: MAIN GLASS GC + SPLIT-SCREEN PLAYER -->
   <div id="app-screen" class="screen">
-    
+
     <!-- TOP HEADER -->
-    <header class="gc-header">
+    <header class="gc-header glass">
       <div class="gc-info">
         <div class="gc-avatar" id="gc-avatar">M</div>
         <div class="gc-meta">
@@ -52,8 +52,11 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="members-btn" class="count-pill" title="Room members & sync status">
+          👥 <span id="member-count">1</span>
+        </button>
         <button type="button" id="copy-code-btn" class="copy-pill" title="Copy Room Code">
-          📋 Code
+          Code
         </button>
         <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">
           🎬 Watch
@@ -63,6 +66,15 @@
         </button>
       </div>
     </header>
+
+    <!-- ROOM ROSTER & SYNC POPOVER -->
+    <aside id="members-drawer" class="members-drawer glass hidden" aria-label="Room members">
+      <div class="drawer-head">
+        <span>Room Sync & Roster</span>
+        <button type="button" id="close-members-btn" class="icon-close">✕</button>
+      </div>
+      <div id="members-list" class="members-list"></div>
+    </aside>
 
     <!-- COLLAPSIBLE SPLIT-SCREEN VIDEO DOCK -->
     <section id="watch-dock" class="watch-dock hidden">
@@ -74,8 +86,7 @@
         </div>
       </div>
 
-      <!-- SOURCE & READY CONTROLS -->
-      <div class="player-bar">
+      <div class="player-bar glass">
         <label class="file-btn">
           📁 Phone File
           <input type="file" id="file-picker" accept="video/*" hidden />
@@ -87,16 +98,47 @@
       </div>
     </section>
 
-    <!-- WHATSAPP-STYLE CHAT FEED -->
+    <!-- CHAT FEED -->
     <main id="chat-feed" class="chat-feed">
-      <div class="system-pill">Welcome to the GC! Tap <b>🎬 Watch</b> above to open the movie player.</div>
+      <div class="system-pill">Welcome to Loopy v1.0.0! Tap <b>🎬 Watch</b> above to open the movie player.</div>
     </main>
+
+    <!-- TIKTOK-STYLE STICKER STUDIO DRAWER -->
+    <section id="sticker-drawer" class="sticker-drawer glass hidden" aria-label="Sticker studio">
+      <div class="drawer-head">
+        <span>Sticker Studio</span>
+        <div class="sticker-head-actions">
+          <button type="button" id="sticker-studio-toggle" class="add-sticker-btn">+ Create</button>
+          <button type="button" id="close-sticker-btn" class="icon-close">✕</button>
+        </div>
+      </div>
+
+      <div id="sticker-creator" class="sticker-creator hidden">
+        <div class="creator-preview-row">
+          <canvas id="sticker-canvas" width="256" height="256" class="sticker-canvas"></canvas>
+          <div class="creator-controls">
+            <label class="file-btn">
+              📷 Pick Photo
+              <input type="file" id="sticker-file-input" accept="image/*" hidden />
+            </label>
+            <input type="text" id="sticker-caption-input" placeholder="Caption (optional)..." maxlength="24" />
+            <div class="creator-btns">
+              <button type="button" id="save-created-sticker-btn" class="mini-btn">Save</button>
+              <button type="button" id="cancel-creator-btn" class="exit-pill">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="sticker-grid" class="sticker-grid"></div>
+    </section>
 
     <!-- LIVE TYPING INDICATOR -->
     <div id="typing-indicator" class="typing-indicator hidden"></div>
 
     <!-- MESSAGE COMPOSER -->
-    <footer class="chat-composer">
+    <footer class="chat-composer glass">
+      <button type="button" id="sticker-toggle-btn" class="sticker-btn" title="Stickers">🎭</button>
       <input type="text" id="msg-input" placeholder="Message GC..." autocomplete="off" />
       <button type="button" id="send-btn" class="send-btn" aria-label="Send">➤</button>
     </footer>
@@ -104,7 +146,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=1.0.0"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
