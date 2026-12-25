@@ -73,13 +73,15 @@
     placeholderEl: null,
     sendPeerMessage: null,
     logChat: null,
+    onSyncEvent: null,
 
-    init({ videoEl, iframeEl, placeholderEl, sendFn, logChat } = {}) {
+    init({ videoEl, iframeEl, placeholderEl, sendFn, logChat, onSyncEvent } = {}) {
       this.videoEl = videoEl || null;
       this.iframeEl = iframeEl || null;
       this.placeholderEl = placeholderEl || null;
       this.sendPeerMessage = typeof sendFn === "function" ? sendFn : null;
       this.logChat = typeof logChat === "function" ? logChat : () => {};
+      this.onSyncEvent = typeof onSyncEvent === "function" ? onSyncEvent : () => {};
     },
 
     loadLink(rawUrl, { isHostRole = this.isHost, broadcast = true, fileName = "" } = {}) {
@@ -239,6 +241,7 @@
             targetSec: sec
           });
         }
+        this.onSyncEvent({ selfSyncedAt: sec });
         this.logChat(`Broadcasted host timestamp (${this.formatTime(sec)}) to GC.`);
         return;
       }
@@ -256,37 +259,27 @@
       if (this.videoEl && !this.videoEl.classList.contains("hidden") && this.videoEl.src) {
         const seekNow = () => {
           this.videoEl.currentTime = sec;
-          if (shouldPlay) {
-            this.videoEl.play().catch(() => {});
-          } else {
-            this.videoEl.pause();
-          }
+          if (shouldPlay) this.videoEl.play().catch(() => {});
+          else this.videoEl.pause();
         };
         if (this.videoEl.readyState >= 1) seekNow();
         else this.videoEl.addEventListener("loadedmetadata", seekNow, { once: true });
-        this.logChat(
-          shouldPlay
-            ? `Synced to Host (${this.formatTime(sec)}) — playing.`
-            : `Synced to Host (${this.formatTime(sec)}) — waiting for Host to press Play.`
-        );
-        return;
-      }
-
-      if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.isYouTube(this.baseUrl)) {
+      } else if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.isYouTube(this.baseUrl)) {
         this.postYouTubeCommand("seekTo", [sec, true]);
         if (shouldPlay) this.postYouTubeCommand("playVideo");
         else this.postYouTubeCommand("pauseVideo");
-        this.logChat(`Synced YouTube to Host (${this.formatTime(sec)}).`);
-        return;
+      } else if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.baseUrl) {
+        this.iframeEl.src = this.buildTimestampUrl(this.baseUrl, sec);
       }
 
-      if (this.iframeEl && !this.iframeEl.classList.contains("hidden") && this.baseUrl) {
-        this.iframeEl.src = this.buildTimestampUrl(this.baseUrl, sec);
-        this.logChat(`Jumped link to Host timestamp (${this.formatTime(sec)}).`);
+      this.onSyncEvent({ selfSyncedAt: sec });
+      if (this.sendPeerMessage) {
+        this.sendPeerMessage({ type: "SYNC_ACK", syncedSec: sec });
       }
+      this.logChat(`Synced to Host (${this.formatTime(sec)}).`);
     },
 
-    handlePeerMessage(msg) {
+    handlePeerMessage(msg, senderName = "") {
       if (!msg || !msg.type) return;
       if (msg.type === "HOST_LOCAL_FILE" && !this.isHost) {
         this.hostStarted = false;
@@ -317,6 +310,8 @@
         this.hostStartEpoch = msg.hostStartEpoch || null;
         this.pausedOffsetSec = msg.pausedOffsetSec || 0;
         this.applyTimestampSync(msg.targetSec ?? this.getHostElapsedSeconds(), this.hostStarted);
+      } else if (msg.type === "SYNC_ACK") {
+        this.onSyncEvent({ peerName: msg.sender || senderName, syncedSec: msg.syncedSec ?? 0 });
       }
     },
 
@@ -383,7 +378,7 @@
 
   window.loopySync = loopySync;
 
-  // --- 3. LOOPY GC + PEERJS ROOM CONTROLLER ---
+  // --- 3. LOOPY v1.0.0 GC + PEERJS ROOM CONTROLLER ---
   document.addEventListener("DOMContentLoaded", () => {
     const authScreen = document.getElementById("auth-screen");
     const appScreen = document.getElementById("app-screen");
@@ -396,6 +391,11 @@
     const gcAvatar = document.getElementById("gc-avatar");
     const gcTitle = document.getElementById("gc-title");
     const gcStatus = document.getElementById("gc-status");
+    const memberCountEl = document.getElementById("member-count");
+    const membersBtn = document.getElementById("members-btn");
+    const membersDrawer = document.getElementById("members-drawer");
+    const closeMembersBtn = document.getElementById("close-members-btn");
+    const membersList = document.getElementById("members-list");
     const copyCodeBtn = document.getElementById("copy-code-btn");
     const toggleWatchBtn = document.getElementById("toggle-watch-btn");
     const leaveGcBtn = document.getElementById("leave-gc-btn");
@@ -415,17 +415,32 @@
     const msgInput = document.getElementById("msg-input");
     const sendBtn = document.getElementById("send-btn");
 
+    const stickerToggleBtn = document.getElementById("sticker-toggle-btn");
+    const closeStickerBtn = document.getElementById("close-sticker-btn");
+    const stickerStudioToggle = document.getElementById("sticker-studio-toggle");
+    const stickerCreator = document.getElementById("sticker-creator");
+    const stickerCanvas = document.getElementById("sticker-canvas");
+    const stickerFileInput = document.getElementById("sticker-file-input");
+    const stickerCaptionInput = document.getElementById("sticker-caption-input");
+    const saveCreatedStickerBtn = document.getElementById("save-created-sticker-btn");
+    const cancelCreatorBtn = document.getElementById("cancel-creator-btn");
+    const stickerDrawer = document.getElementById("sticker-drawer");
+    const stickerGrid = document.getElementById("sticker-grid");
+
     let peer = null;
     let connections = [];
     let currentRoom = "";
     let currentUser = "";
     let isRoomHost = false;
+    let selfSyncedSec = null;
+    let pendingStickerImg = null;
 
+    const roster = new Map();
     const typingUsers = new Set();
     let isTypingLocal = false;
     let typingStopTimer = null;
 
-    const SENDER_COLORS = ["#53bdeb", "#ff9f43", "#a29bfe", "#f368e0", "#1dd1a1", "#ffd166"];
+    const SENDER_COLORS = ["#53bdeb", "#ff9f43", "#a29bfe", "#f368e0", "#00e5a8", "#ffd166"];
     function getUserColor(name) {
       let hash = 0;
       const str = String(name || "user");
@@ -434,6 +449,226 @@
       }
       return SENDER_COLORS[Math.abs(hash) % SENDER_COLORS.length];
     }
+
+    function renderRoster() {
+      const total = 1 + roster.size;
+      if (memberCountEl) memberCountEl.textContent = String(total);
+      if (!membersList) return;
+
+      membersList.innerHTML = "";
+      const entries = [
+        {
+          name: `${currentUser || "You"} (You)`,
+          isHost: isRoomHost,
+          ready: loopySync.isReady,
+          syncedSec: isRoomHost ? loopySync.getHostElapsedSeconds() : selfSyncedSec
+        },
+        ...Array.from(roster.values())
+      ];
+
+      for (const m of entries) {
+        const row = document.createElement("div");
+        row.className = "member-row";
+
+        const left = document.createElement("span");
+        left.textContent = `${m.name}${m.isHost ? " • Host" : ""}`;
+        row.appendChild(left);
+
+        const tag = document.createElement("span");
+        if (typeof m.syncedSec === "number") {
+          tag.className = "sync-tag synced";
+          tag.textContent = `Synced ${loopySync.formatTime(m.syncedSec)}`;
+        } else if (m.ready) {
+          tag.className = "sync-tag ready";
+          tag.textContent = "Ready";
+        } else {
+          tag.className = "sync-tag waiting";
+          tag.textContent = "Waiting";
+        }
+        row.appendChild(tag);
+        membersList.appendChild(row);
+      }
+    }
+
+    // --- TIKTOK-STYLE STICKER STUDIO ---
+    function getStickerKey() {
+      return `loopy_stickers_${(currentUser || "guest").toLowerCase()}`;
+    }
+
+    function loadUserStickers() {
+      try {
+        const raw = localStorage.getItem(getStickerKey());
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveUserStickers(list) {
+      try {
+        localStorage.setItem(getStickerKey(), JSON.stringify(list.slice(0, 30)));
+      } catch {
+        appendSystemPill("Sticker storage full — delete a few old stickers first.");
+      }
+    }
+
+    function addStickerSrc(src) {
+      const clean = String(src || "").trim();
+      if (!clean) return;
+      const list = loadUserStickers();
+      if (!list.includes(clean)) {
+        list.unshift(clean);
+        saveUserStickers(list);
+      }
+      renderStickerGrid();
+    }
+
+    function removeStickerSrc(src) {
+      const list = loadUserStickers().filter((item) => item !== src);
+      saveUserStickers(list);
+      renderStickerGrid();
+    }
+
+    function drawStickerPreview() {
+      if (!stickerCanvas) return;
+      const ctx = stickerCanvas.getContext("2d");
+      const size = stickerCanvas.width;
+      ctx.clearRect(0, 0, size, size);
+
+      if (pendingStickerImg) {
+        const iw = pendingStickerImg.width;
+        const ih = pendingStickerImg.height;
+        const side = Math.min(iw, ih);
+        const sx = (iw - side) / 2;
+        const sy = (ih - side) / 2;
+        ctx.drawImage(pendingStickerImg, sx, sy, side, side, 0, 0, size, size);
+      } else {
+        ctx.fillStyle = "#0e1a22";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#6c808f";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Pick a photo", size / 2, size / 2 + 6);
+      }
+
+      const caption = (stickerCaptionInput?.value || "").trim().toUpperCase();
+      if (caption) {
+        ctx.font = "900 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = "#000000";
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeText(caption, size / 2, size - 20, size - 16);
+        ctx.fillText(caption, size / 2, size - 20, size - 16);
+      }
+    }
+
+    function renderStickerGrid() {
+      if (!stickerGrid) return;
+      const list = loadUserStickers();
+      stickerGrid.innerHTML = "";
+
+      if (list.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "system-pill";
+        empty.style.gridColumn = "1 / -1";
+        empty.textContent = "No stickers yet. Tap + Create to make one from any photo!";
+        stickerGrid.appendChild(empty);
+        return;
+      }
+
+      for (const src of list) {
+        const tile = document.createElement("div");
+        tile.className = "sticker-tile";
+
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = "Custom sticker";
+        img.addEventListener("click", () => {
+          sendSticker(src);
+          stickerDrawer?.classList.add("hidden");
+        });
+        tile.appendChild(img);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "sticker-del";
+        delBtn.textContent = "✕";
+        delBtn.title = "Delete sticker";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeStickerSrc(src);
+        });
+        tile.appendChild(delBtn);
+
+        stickerGrid.appendChild(tile);
+      }
+    }
+
+    function sendSticker(src) {
+      appendStickerBubble(currentUser || "me", src, true, isRoomHost);
+      broadcast({ type: "STICKER", sender: currentUser || "me", src, isHost: isRoomHost });
+    }
+
+    stickerToggleBtn?.addEventListener("click", () => {
+      stickerDrawer?.classList.toggle("hidden");
+      renderStickerGrid();
+      drawStickerPreview();
+    });
+
+    closeStickerBtn?.addEventListener("click", () => {
+      stickerDrawer?.classList.add("hidden");
+    });
+
+    stickerStudioToggle?.addEventListener("click", () => {
+      stickerCreator?.classList.toggle("hidden");
+      drawStickerPreview();
+    });
+
+    cancelCreatorBtn?.addEventListener("click", () => {
+      pendingStickerImg = null;
+      if (stickerCaptionInput) stickerCaptionInput.value = "";
+      stickerCreator?.classList.add("hidden");
+      drawStickerPreview();
+    });
+
+    stickerFileInput?.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          pendingStickerImg = img;
+          drawStickerPreview();
+        };
+        img.src = String(reader.result || "");
+      };
+      reader.readAsDataURL(file);
+      e.target.value = "";
+    });
+
+    stickerCaptionInput?.addEventListener("input", drawStickerPreview);
+
+    saveCreatedStickerBtn?.addEventListener("click", () => {
+      if (!pendingStickerImg || !stickerCanvas) return;
+      const dataUrl = stickerCanvas.toDataURL("image/webp", 0.72);
+      addStickerSrc(dataUrl);
+      pendingStickerImg = null;
+      if (stickerCaptionInput) stickerCaptionInput.value = "";
+      stickerCreator?.classList.add("hidden");
+      drawStickerPreview();
+    });
+
+    membersBtn?.addEventListener("click", () => {
+      membersDrawer?.classList.toggle("hidden");
+      renderRoster();
+    });
+
+    closeMembersBtn?.addEventListener("click", () => {
+      membersDrawer?.classList.add("hidden");
+    });
 
     function updateTypingBanner() {
       if (!typingIndicator) return;
@@ -492,29 +727,31 @@
       scrollToBottom();
     }
 
+    function buildSenderRow(sender, senderIsHost) {
+      const row = document.createElement("div");
+      row.className = "msg-sender-row";
+
+      const senderEl = document.createElement("span");
+      senderEl.className = "msg-sender";
+      senderEl.style.color = getUserColor(sender);
+      senderEl.textContent = sender;
+      row.appendChild(senderEl);
+
+      if (senderIsHost) {
+        const badge = document.createElement("span");
+        badge.className = "role-badge";
+        badge.textContent = "Host";
+        row.appendChild(badge);
+      }
+      return row;
+    }
+
     function appendChatBubble(sender, text, isMe, senderIsHost = false) {
       if (!chatFeed) return;
       const bubble = document.createElement("div");
       bubble.className = `msg-bubble ${isMe ? "me" : "other"}`;
 
-      if (!isMe) {
-        const row = document.createElement("div");
-        row.className = "msg-sender-row";
-
-        const senderEl = document.createElement("span");
-        senderEl.className = "msg-sender";
-        senderEl.style.color = getUserColor(sender);
-        senderEl.textContent = sender;
-        row.appendChild(senderEl);
-
-        if (senderIsHost) {
-          const badge = document.createElement("span");
-          badge.className = "role-badge";
-          badge.textContent = "Host";
-          row.appendChild(badge);
-        }
-        bubble.appendChild(row);
-      }
+      if (!isMe) bubble.appendChild(buildSenderRow(sender, senderIsHost));
 
       const bodyEl = document.createElement("span");
       bodyEl.textContent = text;
@@ -526,6 +763,43 @@
       timeEl.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       bubble.appendChild(timeEl);
 
+      chatFeed.appendChild(bubble);
+      scrollToBottom();
+    }
+
+    function appendStickerBubble(sender, src, isMe, senderIsHost = false) {
+      if (!chatFeed) return;
+      const bubble = document.createElement("div");
+      bubble.className = `msg-bubble sticker-bubble ${isMe ? "me" : "other"}`;
+
+      if (!isMe) bubble.appendChild(buildSenderRow(sender, senderIsHost));
+
+      const wrap = document.createElement("div");
+      wrap.className = "sticker-msg-wrap";
+
+      const img = document.createElement("img");
+      img.className = "sticker-img";
+      img.src = src;
+      img.alt = `${sender} sticker`;
+      wrap.appendChild(img);
+
+      if (!isMe) {
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "sticker-save-pill";
+        const alreadySaved = loadUserStickers().includes(src);
+        saveBtn.textContent = alreadySaved ? "Saved ✓" : "+ Save";
+        if (alreadySaved) saveBtn.classList.add("saved");
+
+        saveBtn.addEventListener("click", () => {
+          addStickerSrc(src);
+          saveBtn.textContent = "Saved ✓";
+          saveBtn.classList.add("saved");
+        });
+        wrap.appendChild(saveBtn);
+      }
+
+      bubble.appendChild(wrap);
       chatFeed.appendChild(bubble);
       scrollToBottom();
     }
@@ -544,9 +818,17 @@
 
     function attachConnection(conn) {
       if (!conn) return;
+      const connKey = conn.peer || `conn-${Math.random().toString(36).slice(2, 8)}`;
+
       conn.on("open", () => {
         if (!connections.includes(conn)) connections.push(conn);
-        conn.send({ type: "HELLO", sender: currentUser, isHost: isRoomHost });
+        conn.send({
+          type: "HELLO",
+          sender: currentUser,
+          isHost: isRoomHost,
+          ready: loopySync.isReady,
+          syncedSec: isRoomHost ? loopySync.getHostElapsedSeconds() : selfSyncedSec
+        });
         if (isRoomHost) {
           if (loopySync.baseUrl) {
             conn.send({ type: "LOAD_LINK", url: loopySync.baseUrl });
@@ -554,43 +836,68 @@
             conn.send({ type: "HOST_LOCAL_FILE", fileName: loopySync.localFileName });
           }
         }
+        renderRoster();
       });
 
       conn.on("data", (data) => {
         if (!data || !data.type) return;
+        const peerName = data.sender || conn._peerUser || "Peer";
+
         if (data.type === "HELLO") {
-          conn._peerUser = data.sender || "Peer";
-          appendSystemPill(`${conn._peerUser}${data.isHost ? " (Host)" : ""} joined the GC.`);
+          conn._peerUser = peerName;
+          roster.set(connKey, {
+            name: peerName,
+            isHost: Boolean(data.isHost),
+            ready: Boolean(data.ready),
+            syncedSec: typeof data.syncedSec === "number" ? data.syncedSec : null
+          });
+          appendSystemPill(`${peerName}${data.isHost ? " (Host)" : ""} joined the GC.`);
+          renderRoster();
           return;
         }
         if (data.type === "TYPING") {
-          const name = data.sender || conn._peerUser || "Someone";
-          if (data.active) typingUsers.add(name);
-          else typingUsers.delete(name);
+          if (data.active) typingUsers.add(peerName);
+          else typingUsers.delete(peerName);
           updateTypingBanner();
           return;
         }
         if (data.type === "CHAT") {
-          const senderName = data.sender || conn._peerUser || "Peer";
-          typingUsers.delete(senderName);
+          typingUsers.delete(peerName);
           updateTypingBanner();
-          appendChatBubble(senderName, data.text || "", false, Boolean(data.isHost));
+          appendChatBubble(peerName, data.text || "", false, Boolean(data.isHost));
+          return;
+        }
+        if (data.type === "STICKER" && data.src) {
+          appendStickerBubble(peerName, data.src, false, Boolean(data.isHost));
           return;
         }
         if (data.type === "READY_STATE") {
-          appendSystemPill(`${data.sender || "Peer"} is ${data.ready ? "Ready" : "Not Ready"}.`);
+          const entry = roster.get(connKey) || { name: peerName, isHost: false, ready: false, syncedSec: null };
+          entry.ready = Boolean(data.ready);
+          roster.set(connKey, entry);
+          appendSystemPill(`${peerName} is ${entry.ready ? "Ready" : "Not Ready"}.`);
+          renderRoster();
           return;
         }
-        loopySync.handlePeerMessage(data);
+        if (data.type === "SYNC_ACK") {
+          const entry = roster.get(connKey) || { name: peerName, isHost: false, ready: true, syncedSec: null };
+          entry.syncedSec = data.syncedSec ?? 0;
+          roster.set(connKey, entry);
+          renderRoster();
+          return;
+        }
+        loopySync.handlePeerMessage(data, peerName);
       });
 
       conn.on("close", () => {
+        roster.delete(connKey);
         if (conn._peerUser) {
           typingUsers.delete(conn._peerUser);
           updateTypingBanner();
           appendSystemPill(`${conn._peerUser} left the GC.`);
         }
         connections = connections.filter((c) => c !== conn);
+        renderRoster();
       });
     }
 
@@ -605,6 +912,7 @@
         peer = new Peer(cleanId);
         isRoomHost = true;
         loopySync.isHost = true;
+        renderRoster();
 
         peer.on("open", () => {
           if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${code} (Host)`;
@@ -625,6 +933,7 @@
               if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${code} (Guest)`;
               const guestConn = peer.connect(cleanId, { reliable: true });
               attachConnection(guestConn);
+              renderRoster();
             });
             peer.on("error", (guestErr) => {
               showScreenAlert("ERROR", `Peer connection: ${guestErr.message || guestErr.type}`);
@@ -643,7 +952,11 @@
       iframeEl: embedFrame,
       placeholderEl: videoPlaceholder,
       sendFn: (msg) => broadcast({ ...msg, sender: currentUser, isHost: isRoomHost }),
-      logChat: (txt) => appendSystemPill(txt)
+      logChat: (txt) => appendSystemPill(txt),
+      onSyncEvent: ({ selfSyncedAt } = {}) => {
+        if (typeof selfSyncedAt === "number") selfSyncedSec = selfSyncedAt;
+        renderRoster();
+      }
     });
 
     enterGcBtn?.addEventListener("click", () => {
@@ -658,6 +971,8 @@
 
       authScreen?.classList.remove("active");
       appScreen?.classList.add("active");
+      renderRoster();
+      renderStickerGrid();
 
       connectPeerRoom(currentRoom);
     });
@@ -679,6 +994,9 @@
       sendTypingState(false);
       typingUsers.clear();
       updateTypingBanner();
+      roster.clear();
+      selfSyncedSec = null;
+      pendingStickerImg = null;
       loopySync.stopReadyHold();
       try {
         peer?.destroy();
@@ -699,6 +1017,9 @@
       }
       videoPlaceholder?.classList.remove("hidden");
       watchDock?.classList.add("hidden");
+      membersDrawer?.classList.add("hidden");
+      stickerDrawer?.classList.add("hidden");
+      stickerCreator?.classList.add("hidden");
       toggleWatchBtn?.classList.remove("active");
       syncNowBtn?.classList.add("hidden");
 
@@ -730,6 +1051,7 @@
       readyBtn.classList.toggle("is-ready", nextReady);
       readyBtn.textContent = nextReady ? "✅ Ready" : "⏳ Not Ready";
       loopySync.setReady(nextReady);
+      renderRoster();
     });
 
     syncNowBtn?.addEventListener("click", () => {
