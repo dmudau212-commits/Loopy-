@@ -49,31 +49,32 @@ body {
 #auth-screen {
   justify-content: center;
   align-items: center;
-  padding: 20px;
+  padding: 16px;
+  overflow-y: auto;
 }
 
 .auth-card {
   background: var(--bg-panel);
   border: 1px solid var(--glass-border);
   border-radius: 22px;
-  padding: 28px 22px;
+  padding: 24px 20px;
   width: 100%;
   max-width: 390px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
 }
 
 .logo-badge {
-  width: 54px;
-  height: 54px;
+  width: 52px;
+  height: 52px;
   background: linear-gradient(135deg, var(--accent), #27c5ff);
   color: #061014;
   font-weight: 900;
-  font-size: 28px;
+  font-size: 27px;
   border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   box-shadow: 0 8px 24px rgba(0, 229, 168, 0.25);
 }
 
@@ -81,29 +82,16 @@ body {
   font-size: 25px;
   letter-spacing: -0.4px;
   margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ver-pill {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(0, 229, 168, 0.16);
-  color: var(--accent);
-  border: 1px solid rgba(0, 229, 168, 0.35);
 }
 
 .subtitle {
   font-size: 13px;
   color: var(--text-muted);
-  margin-bottom: 22px;
+  margin-bottom: 18px;
 }
 
 .input-group {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 
 .input-group label {
@@ -113,20 +101,30 @@ body {
   margin-bottom: 6px;
 }
 
-input[type="text"] {
+input[type="text"],
+input[type="password"] {
   width: 100%;
   background: var(--bg-input);
   border: 1px solid rgba(255, 255, 255, 0.06);
   color: var(--text-main);
-  padding: 12px 14px;
+  padding: 11px 14px;
   border-radius: 12px;
   font-size: 15px;
   outline: none;
   transition: border-color 0.15s ease;
 }
 
-input[type="text"]:focus {
+input[type="text"]:focus,
+input[type="password"]:focus {
   border-color: var(--accent);
+}
+
+.field-hint {
+  display: block;
+  font-size: 11px;
+  color: var(--accent);
+  margin-top: 5px;
+  min-height: 14px;
 }
 
 .code-row {
@@ -138,10 +136,11 @@ input[type="text"]:focus {
   background: rgba(0, 229, 168, 0.12);
   color: var(--accent);
   border: 1px solid rgba(0, 229, 168, 0.45);
-  padding: 0 16px;
+  padding: 0 14px;
   border-radius: 12px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .primary-btn {
@@ -153,8 +152,56 @@ input[type="text"]:focus {
   border-radius: 12px;
   font-size: 15px;
   font-weight: 800;
-  margin-top: 8px;
+  margin-top: 6px;
   cursor: pointer;
+}
+
+.saved-rooms {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--glass-border);
+}
+
+.saved-rooms-head {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.saved-rooms-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.saved-room-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.saved-room-chip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-room-code {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 11px;
+  flex-shrink: 0;
 }
 
 /* --- HEADER --- */
@@ -253,6 +300,42 @@ input[type="text"]:focus {
 .exit-pill {
   background: transparent;
   color: var(--text-muted);
+}
+
+/* --- PINNED BAR --- */
+.pinned-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  background: rgba(0, 229, 168, 0.1);
+  border-bottom: 1px solid rgba(0, 229, 168, 0.25);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.pinned-label {
+  font-weight: 800;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.pinned-preview {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-main);
+}
+
+.pinned-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: cover;
+  vertical-align: middle;
+  margin-right: 6px;
 }
 
 /* --- MEMBERS / SYNC DRAWER --- */
@@ -458,6 +541,7 @@ input[type="text"]:focus {
 }
 
 .msg-bubble {
+  position: relative;
   max-width: 82%;
   padding: 9px 12px;
   border-radius: 16px;
@@ -485,6 +569,27 @@ input[type="text"]:focus {
   box-shadow: none;
   border: none;
   padding: 4px;
+}
+
+.msg-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.msg-act-btn {
+  background: rgba(7, 12, 16, 0.45);
+  color: var(--text-muted);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.msg-act-btn.del:hover {
+  color: var(--danger);
 }
 
 .sticker-img {
