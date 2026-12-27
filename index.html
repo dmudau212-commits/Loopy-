@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.2.0" />
+  <link rel="stylesheet" href="style.css?v=1.4.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -292,4 +292,115 @@
 
       <div class="settings-card">
         <div class="settings-card-title">Friends & Blocked</div>
-        <div id="friends-
+        <div id="friends-list-box" class="members-list"></div>
+        <div id="blocked-list-box" class="members-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALS -->
+  <div id="create-room-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head"><span>Create Room</span><button type="button" id="close-create-modal" class="icon-close">✕</button></div>
+      <div class="setup-top" style="margin-bottom:10px;">
+        <label class="avatar-picker-btn" title="Room picture">
+          <img id="room-pic-preview" class="avatar-preview hidden" alt="Room pic" />
+          <span id="room-pic-placeholder">GC Pic</span>
+          <input type="file" id="room-pic-input" accept="image/*" hidden />
+        </label>
+        <div style="flex:1;min-width:0;"><input type="text" id="new-room-name" placeholder="e.g. Late Night Movies" maxlength="28" /></div>
+      </div>
+      <button type="button" id="confirm-create-room" class="primary-btn">Create & Open Room</button>
+    </div>
+  </div>
+
+  <div id="join-room-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head"><span>Join Room by Key</span><button type="button" id="close-join-modal" class="icon-close">✕</button></div>
+      <div class="input-group">
+        <label for="join-key-input">Paste Room Key / Invite Code</label>
+        <input type="text" id="join-key-input" placeholder="LOOP-XXXX" maxlength="16" autocomplete="off" />
+      </div>
+      <button type="button" id="confirm-join-room" class="primary-btn">Send Join Request</button>
+    </div>
+  </div>
+
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head"><span>Share Room (Key expires in 2h)</span><button type="button" id="close-share-modal" class="icon-close">✕</button></div>
+      <div id="share-expiry-note" class="share-expiry-note"></div>
+      <div id="share-contacts-list" class="share-contacts-list"></div>
+    </div>
+  </div>
+
+  <!-- STORY CREATOR MODAL -->
+  <div id="story-creator-modal" class="modal-backdrop hidden">
+    <div class="story-modal-card">
+      <div class="drawer-head"><span>Create Story (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
+      <div id="story-stage" class="story-stage">
+        <img id="story-stage-img" class="story-bg-img hidden" alt="Story" />
+        <div id="story-stage-caption" class="story-caption-overlay"></div>
+        <div id="story-stage-stickers"></div>
+      </div>
+      <div class="story-toolbar">
+        <label class="file-btn">📷 Photo<input type="file" id="story-photo-input" accept="image/*" hidden /></label>
+        <div class="story-bg-swatches">
+          <button type="button" class="story-bg-dot active" data-bg="linear-gradient(135deg,#1f2c34,#515bd4)" style="background:#515bd4;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#f58529,#dd2a7b)" style="background:#dd2a7b;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#00a884,#0284c7)" style="background:#00a884;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#111b21,#000000)" style="background:#111b21;"></button>
+        </div>
+      </div>
+      <input type="text" id="story-caption-input" placeholder="Add caption..." maxlength="90" />
+      <div id="story-sticker-tray" class="story-sticker-tray"></div>
+      <button type="button" id="publish-story-btn" class="primary-btn">Post Story</button>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN STORY VIEWER -->
+  <div id="story-viewer" class="story-viewer hidden">
+    <div id="story-progress-row" class="story-progress-row"></div>
+    <div class="story-viewer-head">
+      <div class="story-viewer-user">
+        <img id="story-viewer-avatar" class="mini-avatar" alt="Author" />
+        <div>
+          <div id="story-viewer-author" style="font-weight:800;font-size:14px;"></div>
+          <div id="story-viewer-time" class="status-text"></div>
+        </div>
+      </div>
+      <div class="story-viewer-actions">
+        <button type="button" id="story-pause-btn" class="icon-circle-btn small">⏸</button>
+        <button type="button" id="story-delete-btn" class="icon-circle-btn small hidden">🗑</button>
+        <button type="button" id="story-viewer-close" class="icon-circle-btn small">✕</button>
+      </div>
+    </div>
+    <div id="story-viewer-stage" class="story-viewer-stage">
+      <div id="story-tap-left" class="story-tap-left"></div>
+      <div id="story-tap-right" class="story-tap-right"></div>
+    </div>
+    <div class="story-viewer-footer">
+      <div class="story-reactions-row">
+        <button type="button" class="story-react-btn" data-emoji="🔥">🔥</button>
+        <button type="button" class="story-react-btn" data-emoji="😂">😂</button>
+        <button type="button" class="story-react-btn" data-emoji="❤️">❤️</button>
+        <button type="button" class="story-react-btn" data-emoji="👀">👀</button>
+      </div>
+      <div class="story-reply-row">
+        <input type="text" id="story-reply-input" placeholder="Reply to story..." />
+        <button type="button" id="story-reply-send" class="mini-btn">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="story-viewers-sheet" class="story-viewers-sheet hidden">
+    <div class="drawer-head"><span>Story Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
+    <div id="story-viewers-list" class="members-list"></div>
+  </div>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="app.js?v=1.4.0"></script>
+  <script>
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+  </script>
+</body>
+</html>
