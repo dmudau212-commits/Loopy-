@@ -3,23 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Loopy v1.0.0 — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.0.0" />
+  <title>Loopy — Watch & Chat</title>
+  <link rel="stylesheet" href="style.css?v=1.1.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00e5a8" />
 </head>
 <body>
 
-  <!-- SCREEN 1: USERNAME & GC ROOM ENTRY -->
+  <!-- SCREEN 1: KEY/PASSWORD LOGIN & GC ROOM ENTRY -->
   <div id="auth-screen" class="screen active">
     <div class="auth-card glass">
       <div class="logo-badge">L</div>
-      <h1>Loopy <span class="ver-pill">v1.0.0</span></h1>
+      <h1>Loopy</h1>
       <p class="subtitle">Watch together. Text in real time. Zero tab switching.</p>
 
       <div class="input-group">
         <label for="username-input">Choose a Username</label>
         <input type="text" id="username-input" placeholder="e.g. danny_01" maxlength="20" autocomplete="off" />
+      </div>
+
+      <div class="input-group">
+        <label for="access-key-input">Access Key or Password (No email / no phone)</label>
+        <div class="code-row">
+          <input type="password" id="access-key-input" placeholder="Create password or use key" maxlength="32" autocomplete="off" />
+          <button type="button" id="gen-key-btn" class="secondary-btn">Key</button>
+        </div>
+        <span id="key-hint" class="field-hint"></span>
       </div>
 
       <div class="input-group">
@@ -36,6 +45,11 @@
       </div>
 
       <button type="button" id="enter-gc-btn" class="primary-btn">Log On to GC</button>
+
+      <div id="saved-rooms-section" class="saved-rooms hidden">
+        <div class="saved-rooms-head">Saved Rooms</div>
+        <div id="saved-rooms-list" class="saved-rooms-list"></div>
+      </div>
     </div>
   </div>
 
@@ -61,11 +75,18 @@
         <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">
           🎬 Watch
         </button>
-        <button type="button" id="leave-gc-btn" class="exit-pill" title="Leave & Free Memory">
+        <button type="button" id="leave-gc-btn" class="exit-pill" title="Leave (Room stays saved)">
           Exit
         </button>
       </div>
     </header>
+
+    <!-- PINNED MESSAGE BAR -->
+    <div id="pinned-bar" class="pinned-bar hidden">
+      <span class="pinned-label">📌 Pinned</span>
+      <div id="pinned-preview" class="pinned-preview"></div>
+      <button type="button" id="unpin-btn" class="icon-close" title="Unpin">✕</button>
+    </div>
 
     <!-- ROOM ROSTER & SYNC POPOVER -->
     <aside id="members-drawer" class="members-drawer glass hidden" aria-label="Room members">
@@ -100,7 +121,7 @@
 
     <!-- CHAT FEED -->
     <main id="chat-feed" class="chat-feed">
-      <div class="system-pill">Welcome to Loopy v1.0.0! Tap <b>🎬 Watch</b> above to open the movie player.</div>
+      <div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>
     </main>
 
     <!-- TIKTOK-STYLE STICKER STUDIO DRAWER -->
@@ -146,7 +167,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.0.0"></script>
+  <script src="app.js?v=1.1.0"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
