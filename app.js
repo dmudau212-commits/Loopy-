@@ -3,6 +3,8 @@
   const PROFILE_KEY = "loopy_profile_v2";
   const ROOMS_INDEX_KEY = "loopy_rooms_index_v2";
   const STATUS_KEY = "loopy_status_v2";
+  const FRIENDS_KEY = "loopy_friends_v1";
+  const BLOCKED_KEY = "loopy_blocked_v1";
 
   // --- 1. ON-SCREEN CRASH & LAG MONITOR ---
   function getOrCreateDiagBanner() {
@@ -269,14 +271,14 @@
     const homeUserInitial = document.getElementById("home-user-initial");
     const homeMenuBtn = document.getElementById("home-menu-btn");
     const homeMenuDrawer = document.getElementById("home-menu-drawer");
-    const homeAvatarInput = document.getElementById("home-avatar-input");
-    const newRoomQuickBtn = document.getElementById("new-room-quick-btn");
+    const menuAccountBtn = document.getElementById("menu-account-btn");
     const menuCreateRoomBtn = document.getElementById("menu-create-room-btn");
     const menuJoinCodeBtn = document.getElementById("menu-join-code-btn");
     const menuResetProfileBtn = document.getElementById("menu-reset-profile-btn");
     const oculonBar = document.getElementById("oculon-bar");
     const oculonToast = document.getElementById("oculon-toast");
     const realSearchInput = document.getElementById("real-search-input");
+    const peopleSearchResults = document.getElementById("people-search-results");
     const chatsList = document.getElementById("chats-list");
     const roomsList = document.getElementById("rooms-list");
     const statusList = document.getElementById("status-list");
@@ -285,6 +287,7 @@
     const postStatusBtn = document.getElementById("post-status-btn");
     const createRoomBtn = document.getElementById("create-room-btn");
     const joinRoomBtn = document.getElementById("join-room-btn");
+    const newRoomQuickBtn = document.getElementById("new-room-quick-btn");
 
     // Modals
     const createRoomModal = document.getElementById("create-room-modal");
@@ -339,6 +342,9 @@
     const loadUrlBtn = document.getElementById("load-url-btn");
     const syncNowBtn = document.getElementById("sync-now-btn");
     const readyBtn = document.getElementById("ready-btn");
+    const dmLimitBanner = document.getElementById("dm-limit-banner");
+    const dmLimitText = document.getElementById("dm-limit-text");
+    const dmAcceptBtn = document.getElementById("dm-accept-btn");
     const chatFeed = document.getElementById("chat-feed");
     const typingIndicator = document.getElementById("typing-indicator");
     const msgInput = document.getElementById("msg-input");
@@ -354,6 +360,34 @@
     const cancelCreatorBtn = document.getElementById("cancel-creator-btn");
     const stickerDrawer = document.getElementById("sticker-drawer");
     const stickerGrid = document.getElementById("sticker-grid");
+
+    // Settings / Account / Lists refs
+    const settingsScreen = document.getElementById("settings-screen");
+    const settingsBackBtn = document.getElementById("settings-back-btn");
+    const settingsAvatarImg = document.getElementById("settings-avatar-img");
+    const settingsAvatarInitial = document.getElementById("settings-avatar-initial");
+    const settingsAvatarInput = document.getElementById("settings-avatar-input");
+    const settingsUsernameLabel = document.getElementById("settings-username-label");
+    const openAccountSubBtn = document.getElementById("open-account-sub-btn");
+    const openListsSubBtn = document.getElementById("open-lists-sub-btn");
+    const openChatsSubBtn = document.getElementById("open-chats-sub-btn");
+    const downloadDataBtn = document.getElementById("download-data-btn");
+
+    const accountScreen = document.getElementById("account-screen");
+    const accountBackBtn = document.getElementById("account-back-btn");
+    const accUsernameInput = document.getElementById("acc-username-input");
+    const accPasswordInput = document.getElementById("acc-password-input");
+    const accSaveBtn = document.getElementById("acc-save-btn");
+    const toggleStoriesVisible = document.getElementById("toggle-stories-visible");
+    const toggleDmBeforeAccept = document.getElementById("toggle-dm-before-accept");
+    const blockedUsersList = document.getElementById("blocked-users-list");
+
+    const listsScreen = document.getElementById("lists-screen");
+    const listsBackBtn = document.getElementById("lists-back-btn");
+    const listsAddUserInput = document.getElementById("lists-add-user-input");
+    const listsAddUserBtn = document.getElementById("lists-add-user-btn");
+    const listsRequestsList = document.getElementById("lists-requests-list");
+    const listsFriendsList = document.getElementById("lists-friends-list");
 
     // --- STATE ---
     let profile = loadProfile();
@@ -371,8 +405,6 @@
 
     const roster = new Map();
     const typingUsers = new Set();
-    let isTypingLocal = false;
-    let typingStopTimer = null;
 
     function loadProfile() {
       try { return JSON.parse(localStorage.getItem(PROFILE_KEY) || "null"); } catch { return null; }
@@ -380,6 +412,21 @@
     function saveProfile(p) {
       profile = p;
       try { localStorage.setItem(PROFILE_KEY, JSON.stringify(p)); } catch {}
+    }
+    function loadFriends() {
+      try { return JSON.parse(localStorage.getItem(FRIENDS_KEY) || "[]"); } catch { return []; }
+    }
+    function saveFriends(list) {
+      try { localStorage.setItem(FRIENDS_KEY, JSON.stringify(list)); } catch {}
+    }
+    function loadBlocked() {
+      try { return JSON.parse(localStorage.getItem(BLOCKED_KEY) || "[]"); } catch { return []; }
+    }
+    function saveBlocked(list) {
+      try { localStorage.setItem(BLOCKED_KEY, JSON.stringify(list)); } catch {}
+    }
+    function isDmBeforeAcceptOn() {
+      return profile?.allowDmBeforeAccept !== false;
     }
 
     function genKey() {
@@ -478,8 +525,11 @@
       saveProfile({
         name,
         key: accepted ? generatedKeyInput.value : "",
+        password: pw,
         hasPassword: Boolean(pw),
-        avatar: pendingAvatar
+        avatar: pendingAvatar,
+        showStories: true,
+        allowDmBeforeAccept: true
       });
       openHome();
     });
@@ -497,7 +547,14 @@
       }
     }
 
+    function hideAllExtraScreens() {
+      settingsScreen?.classList.remove("active");
+      accountScreen?.classList.remove("active");
+      listsScreen?.classList.remove("active");
+    }
+
     function openHome() {
+      hideAllExtraScreens();
       setupScreen?.classList.remove("active");
       appScreen?.classList.remove("active");
       homeScreen?.classList.add("active");
@@ -506,19 +563,10 @@
       renderStatuses();
     }
 
-    // Auto-skip setup if profile exists
     if (profile && profile.name) openHome();
 
-    // Home Menu & Avatar Change
+    // Home Menu & Settings Navigation
     homeMenuBtn?.addEventListener("click", () => homeMenuDrawer?.classList.toggle("hidden"));
-    homeAvatarInput?.addEventListener("change", async (e) => {
-      const url = await compressImageFile(e.target.files?.[0]);
-      if (!url || !profile) return;
-      profile.avatar = url;
-      saveProfile(profile);
-      renderHomeAvatar();
-      homeMenuDrawer?.classList.add("hidden");
-    });
     menuResetProfileBtn?.addEventListener("click", () => {
       localStorage.removeItem(PROFILE_KEY);
       profile = null;
@@ -527,15 +575,243 @@
       setupScreen?.classList.add("active");
     });
 
-    // Two-step Search: Ask Oculon -> Search for rooms/chats
+    function renderSettingsHero() {
+      if (!profile) return;
+      if (settingsUsernameLabel) settingsUsernameLabel.textContent = `@${profile.name || "user"}`;
+      if (profile.avatar) {
+        if (settingsAvatarImg) { settingsAvatarImg.src = profile.avatar; settingsAvatarImg.classList.remove("hidden"); }
+        settingsAvatarInitial?.classList.add("hidden");
+      } else {
+        settingsAvatarImg?.classList.add("hidden");
+        if (settingsAvatarInitial) {
+          settingsAvatarInitial.textContent = (profile.name || "L").charAt(0).toUpperCase();
+          settingsAvatarInitial.classList.remove("hidden");
+        }
+      }
+    }
+
+    function openSettings() {
+      homeMenuDrawer?.classList.add("hidden");
+      homeScreen?.classList.remove("active");
+      hideAllExtraScreens();
+      renderSettingsHero();
+      settingsScreen?.classList.add("active");
+    }
+
+    menuAccountBtn?.addEventListener("click", openSettings);
+    settingsBackBtn?.addEventListener("click", openHome);
+
+    settingsAvatarInput?.addEventListener("change", async (e) => {
+      const url = await compressImageFile(e.target.files?.[0]);
+      if (!url || !profile) return;
+      profile.avatar = url;
+      saveProfile(profile);
+      renderSettingsHero();
+      renderHomeAvatar();
+    });
+
+    function renderBlocked() {
+      if (!blockedUsersList) return;
+      const list = loadBlocked();
+      blockedUsersList.innerHTML = "";
+      if (!list.length) {
+        blockedUsersList.innerHTML = `<div class="system-pill">No blocked users.</div>`;
+        return;
+      }
+      for (const name of list) {
+        const row = document.createElement("div");
+        row.className = "member-row";
+        row.innerHTML = `<span>@${name}</span>`;
+        const unb = document.createElement("button");
+        unb.type = "button";
+        unb.className = "mini-pill-btn";
+        unb.textContent = "Unblock";
+        unb.addEventListener("click", () => {
+          saveBlocked(loadBlocked().filter((u) => u !== name));
+          renderBlocked();
+        });
+        row.appendChild(unb);
+        blockedUsersList.appendChild(row);
+      }
+    }
+
+    openAccountSubBtn?.addEventListener("click", () => {
+      hideAllExtraScreens();
+      if (accUsernameInput) accUsernameInput.value = profile?.name || "";
+      if (accPasswordInput) accPasswordInput.value = profile?.password || "";
+      if (toggleStoriesVisible) toggleStoriesVisible.checked = profile?.showStories !== false;
+      if (toggleDmBeforeAccept) toggleDmBeforeAccept.checked = isDmBeforeAcceptOn();
+      renderBlocked();
+      accountScreen?.classList.add("active");
+    });
+    accountBackBtn?.addEventListener("click", openSettings);
+
+    accSaveBtn?.addEventListener("click", () => {
+      if (!profile) return;
+      const nextName = (accUsernameInput?.value || "").trim();
+      if (!nextName) return showScreenAlert("ERROR", "Username cannot be empty.");
+      profile.name = nextName;
+      profile.password = (accPasswordInput?.value || "").trim();
+      profile.hasPassword = Boolean(profile.password);
+      saveProfile(profile);
+      renderSettingsHero();
+      renderHomeAvatar();
+      showScreenAlert("SAVED", "Account updated.");
+    });
+
+    toggleStoriesVisible?.addEventListener("change", () => {
+      if (!profile) return;
+      profile.showStories = Boolean(toggleStoriesVisible.checked);
+      saveProfile(profile);
+    });
+
+    toggleDmBeforeAccept?.addEventListener("change", () => {
+      if (!profile) return;
+      profile.allowDmBeforeAccept = Boolean(toggleDmBeforeAccept.checked);
+      saveProfile(profile);
+      updateDmLimitUI();
+    });
+
+    openChatsSubBtn?.addEventListener("click", () => {
+      openHome();
+      document.querySelector('.nav-tab[data-tab="chats"]')?.click();
+    });
+
+    downloadDataBtn?.addEventListener("click", () => {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        version: "1.0.0",
+        profile,
+        friends: loadFriends(),
+        blocked: loadBlocked(),
+        rooms: getRoomsIndex().map((r) => loadRoom(r.code)),
+        statuses: loadStatuses(),
+        stickers: loadStickers()
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `loopy-data-${(profile?.name || "user").toLowerCase()}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+    });
+
+    // Friends / Requests / TikTok-style Search
+    function getOrCreateDm(username) {
+      const clean = username.trim().replace(/^@/, "");
+      const code = `DM-${clean.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10)}`;
+      const friends = loadFriends();
+      let entry = friends.find((f) => f.name.toLowerCase() === clean.toLowerCase());
+      if (!entry) {
+        entry = { name: clean, code, status: "pending_out", sentBeforeAccept: 0 };
+        friends.unshift(entry);
+        saveFriends(friends);
+      }
+      const room = loadRoom(entry.code);
+      room.name = `@${entry.name}`;
+      room.isDm = true;
+      room.dmUser = entry.name;
+      saveRoom(room);
+      return entry;
+    }
+
+    function renderListsScreen() {
+      const friends = loadFriends();
+      if (listsRequestsList) {
+        listsRequestsList.innerHTML = "";
+        const pending = friends.filter((f) => f.status !== "accepted");
+        if (!pending.length) listsRequestsList.innerHTML = `<div class="system-pill">No pending requests.</div>`;
+        for (const f of pending) {
+          const row = document.createElement("div");
+          row.className = "member-row";
+          row.innerHTML = `<span>@${f.name} • ${f.status === "pending_in" ? "Incoming" : "Sent"}</span>`;
+          const btns = document.createElement("div");
+          btns.style.display = "flex";
+          btns.style.gap = "4px";
+          const acc = document.createElement("button");
+          acc.className = "mini-pill-btn";
+          acc.textContent = "Accept";
+          acc.addEventListener("click", () => {
+            f.status = "accepted";
+            saveFriends(friends);
+            renderListsScreen();
+          });
+          const blk = document.createElement("button");
+          blk.className = "mini-pill-btn danger";
+          blk.textContent = "Block";
+          blk.addEventListener("click", () => {
+            const b = loadBlocked();
+            if (!b.includes(f.name)) { b.push(f.name); saveBlocked(b); }
+            saveFriends(friends.filter((x) => x.name !== f.name));
+            renderListsScreen();
+          });
+          btns.appendChild(acc);
+          btns.appendChild(blk);
+          row.appendChild(btns);
+          listsRequestsList.appendChild(row);
+        }
+      }
+      if (listsFriendsList) {
+        listsFriendsList.innerHTML = "";
+        const accepted = friends.filter((f) => f.status === "accepted");
+        if (!accepted.length) listsFriendsList.innerHTML = `<div class="system-pill">No accepted friends yet.</div>`;
+        for (const f of accepted) {
+          const row = document.createElement("div");
+          row.className = "member-row";
+          row.innerHTML = `<span>@${f.name}</span>`;
+          const chatBtn = document.createElement("button");
+          chatBtn.className = "mini-pill-btn";
+          chatBtn.textContent = "Message";
+          chatBtn.addEventListener("click", () => {
+            hideAllExtraScreens();
+            enterRoom(f.code);
+          });
+          row.appendChild(chatBtn);
+          listsFriendsList.appendChild(row);
+        }
+      }
+    }
+
+    openListsSubBtn?.addEventListener("click", () => {
+      hideAllExtraScreens();
+      renderListsScreen();
+      listsScreen?.classList.add("active");
+    });
+    listsBackBtn?.addEventListener("click", openSettings);
+
+    listsAddUserBtn?.addEventListener("click", () => {
+      const target = (listsAddUserInput?.value || "").trim().replace(/^@/, "");
+      if (!target) return;
+      const entry = getOrCreateDm(target);
+      listsAddUserInput.value = "";
+      renderListsScreen();
+      hideAllExtraScreens();
+      enterRoom(entry.code);
+    });
+
+    // Two-step Search: Ask Oculon -> Search for rooms/chats + add @user
     oculonBar?.addEventListener("click", () => {
       oculonToast?.classList.remove("hidden");
       realSearchInput?.classList.remove("hidden");
       realSearchInput?.focus();
     });
     realSearchInput?.addEventListener("input", () => {
-      searchFilter = (realSearchInput.value || "").trim().toLowerCase();
+      const raw = (realSearchInput.value || "").trim();
+      searchFilter = raw.toLowerCase();
       renderInbox();
+      if (!peopleSearchResults) return;
+      const q = raw.replace(/^@/, "");
+      if (!q) { peopleSearchResults.classList.add("hidden"); peopleSearchResults.innerHTML = ""; return; }
+      peopleSearchResults.classList.remove("hidden");
+      peopleSearchResults.innerHTML = "";
+      const row = document.createElement("div");
+      row.className = "inbox-row";
+      row.innerHTML = `<div class="row-avatar">@</div><div class="row-body"><div class="row-title">Add &amp; message @${q}</div><div class="row-sub">Send friend request (2-msg limit until accepted)</div></div>`;
+      row.addEventListener("click", () => {
+        const entry = getOrCreateDm(q);
+        enterRoom(entry.code);
+      });
+      peopleSearchResults.appendChild(row);
     });
 
     // Bottom Navigation (Chats / Status / Rooms)
@@ -754,7 +1030,6 @@
       ownerSettingsBlock?.classList.toggle("hidden", !isOwner());
       if (toggleAdminsAccept) toggleAdminsAccept.checked = activeRoomState.adminAcceptAllowed !== false;
 
-      // Pending join requests
       const showReqs = canAcceptRequests() && (activeRoomState.pendingRequests || []).length > 0;
       requestsBlock?.classList.toggle("hidden", !showReqs);
       if (requestsList) {
@@ -791,7 +1066,6 @@
         }
       }
 
-      // Members & Admin controls (Strip Admin + per-admin accept toggle ONLY visible to owner)
       if (adminMembersList) {
         adminMembersList.innerHTML = "";
         const names = [activeRoomState.owner, ...Array.from(roster.values()).map((m) => m.name)];
@@ -1155,6 +1429,7 @@
       conn.on("data", (data) => {
         if (!data?.type) return;
         const sender = data.sender || conn._peerUser || "Peer";
+        if (loadBlocked().includes(sender)) return;
         if (data.type === "JOIN_REQUEST") {
           if (canAcceptRequests() && activeRoomState) {
             if (!activeRoomState.pendingRequests.some((r) => r.name === sender)) {
@@ -1173,6 +1448,11 @@
           return;
         }
         if (data.type === "CHAT" || data.type === "STICKER") {
+          if (activeRoomState?.isDm && !isDmBeforeAcceptOn()) {
+            const friends = loadFriends();
+            const entry = friends.find((f) => f.code === activeRoomState.code);
+            if (!entry || entry.status !== "accepted") return;
+          }
           recordMsg(data);
           appendMsgBubble(data, false);
           return;
@@ -1201,6 +1481,52 @@
       });
     }
 
+    function updateDmLimitUI() {
+      if (!activeRoomState || !activeRoomState.isDm || !dmLimitBanner) {
+        dmLimitBanner?.classList.add("hidden");
+        if (msgInput) msgInput.disabled = false;
+        if (sendBtn) sendBtn.disabled = false;
+        return;
+      }
+      const friends = loadFriends();
+      const entry = friends.find((f) => f.code === activeRoomState.code);
+      if (!entry || entry.status === "accepted") {
+        dmLimitBanner.classList.add("hidden");
+        if (msgInput) msgInput.disabled = false;
+        if (sendBtn) sendBtn.disabled = false;
+        return;
+      }
+      const allowPreDm = isDmBeforeAcceptOn();
+      const maxMsgs = allowPreDm ? 2 : 0;
+      const used = entry.sentBeforeAccept || 0;
+      const locked = used >= maxMsgs;
+
+      dmLimitBanner.classList.remove("hidden");
+      dmLimitBanner.classList.toggle("locked", locked);
+      dmAcceptBtn?.classList.remove("hidden");
+      if (!allowPreDm) {
+        dmLimitText.textContent = `Direct messaging before accept is OFF — accept @${entry.name} first.`;
+      } else if (locked) {
+        dmLimitText.textContent = `2/2 messages sent. Waiting for @${entry.name} to accept.`;
+      } else {
+        dmLimitText.textContent = `Request pending — ${used}/2 messages sent before accept.`;
+      }
+      if (msgInput) msgInput.disabled = locked;
+      if (sendBtn) sendBtn.disabled = locked;
+    }
+
+    dmAcceptBtn?.addEventListener("click", () => {
+      if (!activeRoomState?.isDm) return;
+      const friends = loadFriends();
+      const entry = friends.find((f) => f.code === activeRoomState.code);
+      if (entry) {
+        entry.status = "accepted";
+        saveFriends(friends);
+        updateDmLimitUI();
+        appendSystemPill(`Friend request accepted with @${entry.name}. Unlimited chat unlocked!`);
+      }
+    });
+
     function enterRoom(code, isJoinRequest = false) {
       currentRoom = String(code).toUpperCase();
       activeRoomState = loadRoom(currentRoom);
@@ -1210,6 +1536,7 @@
       gcStatus.textContent = `@${profile?.name} • ${currentRoom}`;
       renderRoomAvatar();
       renderPinnedBar();
+      updateDmLimitUI();
 
       chatFeed.innerHTML = `<div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>`;
       for (const m of activeRoomState.messages || []) {
@@ -1283,7 +1610,25 @@
       }
     });
 
+    function canSendDmNow() {
+      if (!activeRoomState?.isDm) return true;
+      const friends = loadFriends();
+      const entry = friends.find((f) => f.code === activeRoomState.code);
+      if (!entry || entry.status === "accepted") return true;
+      const maxMsgs = isDmBeforeAcceptOn() ? 2 : 0;
+      const used = entry.sentBeforeAccept || 0;
+      if (used >= maxMsgs) {
+        updateDmLimitUI();
+        return false;
+      }
+      entry.sentBeforeAccept = used + 1;
+      saveFriends(friends);
+      updateDmLimitUI();
+      return true;
+    }
+
     function sendSticker(src) {
+      if (!canSendDmNow()) return;
       const item = { id: `m_${Date.now()}`, kind: "sticker", sender: profile?.name || "me", src, isHost: isRoomHost, time: formatClock() };
       recordMsg(item);
       appendMsgBubble(item, true);
@@ -1292,6 +1637,7 @@
     function sendChat() {
       const text = (msgInput?.value || "").trim();
       if (!text) return;
+      if (!canSendDmNow()) return;
       msgInput.value = "";
       const item = { id: `m_${Date.now()}`, kind: "text", sender: profile?.name || "me", text, isHost: isRoomHost, time: formatClock() };
       recordMsg(item);
