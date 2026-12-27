@@ -1,4 +1,4 @@
-const CACHE_NAME = "loopy-v1.3.0";
+const CACHE_NAME = "loopy-v1.4.0";
 const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
