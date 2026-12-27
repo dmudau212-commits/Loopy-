@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.2.0" />
+  <link rel="stylesheet" href="style.css?v=1.0.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00e5a8" />
 </head>
@@ -68,10 +68,7 @@
 
     <!-- Home 3-Dot Menu -->
     <aside id="home-menu-drawer" class="popup-menu glass hidden">
-      <label class="menu-item">
-        Change Profile Picture
-        <input type="file" id="home-avatar-input" accept="image/*" hidden />
-      </label>
+      <button type="button" id="menu-account-btn" class="menu-item">Account</button>
       <button type="button" id="menu-create-room-btn" class="menu-item">Create Watch Room</button>
       <button type="button" id="menu-join-code-btn" class="menu-item">Join Room by Key</button>
       <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Switch Account</button>
@@ -89,6 +86,7 @@
 
     <!-- TAB CONTENT: CHATS -->
     <section id="tab-chats" class="tab-panel active">
+      <div id="people-search-results" class="people-search-results hidden" style="padding: 0 12px;"></div>
       <div id="chats-list" class="inbox-list"></div>
     </section>
 
@@ -117,15 +115,21 @@
     <!-- Bottom Navigation: Chats / Status / Rooms (No Calls) -->
     <nav class="bottom-nav glass">
       <button type="button" class="nav-tab active" data-tab="chats">
-        <span class="nav-icon">💬</span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+        </span>
         <span class="nav-label">Chats</span>
       </button>
       <button type="button" class="nav-tab" data-tab="status">
-        <span class="nav-icon">◎</span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-12a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+        </span>
         <span class="nav-label">Status</span>
       </button>
       <button type="button" class="nav-tab" data-tab="rooms">
-        <span class="nav-icon">🎬</span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/></svg>
+        </span>
         <span class="nav-label">Rooms</span>
       </button>
     </nav>
@@ -283,6 +287,12 @@
       </div>
     </section>
 
+    <!-- DM REQUEST / 2-MESSAGE LIMIT BANNER -->
+    <div id="dm-limit-banner" class="dm-limit-banner hidden">
+      <span id="dm-limit-text"></span>
+      <button type="button" id="dm-accept-btn" class="mini-pill-btn hidden">Accept</button>
+    </div>
+
     <!-- CHAT FEED -->
     <main id="chat-feed" class="chat-feed">
       <div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>
@@ -330,8 +340,124 @@
 
   </div>
 
+  <!-- SCREEN 4: SETTINGS (ACCOUNT / LISTS / CHATS / DOWNLOAD DATA) -->
+  <div id="settings-screen" class="screen">
+    <header class="settings-header glass">
+      <button type="button" id="settings-back-btn" class="back-btn">‹</button>
+      <h2>Settings</h2>
+    </header>
+    <div class="settings-scroll">
+      <div class="settings-profile-hero">
+        <label class="settings-avatar-btn" title="Change profile picture">
+          <img id="settings-avatar-img" class="hidden" alt="Profile" />
+          <span id="settings-avatar-initial">L</span>
+          <input type="file" id="settings-avatar-input" accept="image/*" hidden />
+        </label>
+        <div id="settings-username-label" class="settings-username-label">@user</div>
+      </div>
+
+      <div class="settings-list">
+        <button type="button" id="open-account-sub-btn" class="settings-row">
+          <span class="settings-row-icon">🔑</span>
+          <span class="settings-row-text">
+            <span class="settings-row-title">Account</span>
+            <span class="settings-row-sub">Username, password, blocked, stories &amp; DMs</span>
+          </span>
+        </button>
+
+        <button type="button" id="open-lists-sub-btn" class="settings-row">
+          <span class="settings-row-icon">👥</span>
+          <span class="settings-row-text">
+            <span class="settings-row-title">Lists</span>
+            <span class="settings-row-sub">Manage friends, requests and rooms</span>
+          </span>
+        </button>
+
+        <button type="button" id="open-chats-sub-btn" class="settings-row">
+          <span class="settings-row-icon">💬</span>
+          <span class="settings-row-text">
+            <span class="settings-row-title">Chats</span>
+            <span class="settings-row-sub">History and display preferences</span>
+          </span>
+        </button>
+
+        <button type="button" id="download-data-btn" class="settings-row">
+          <span class="settings-row-icon">⬇️</span>
+          <span class="settings-row-text">
+            <span class="settings-row-title">Download data</span>
+            <span class="settings-row-sub">Export profile, chats, friends &amp; stickers (.json)</span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 5: ACCOUNT SUB-SCREEN -->
+  <div id="account-screen" class="screen">
+    <header class="settings-header glass">
+      <button type="button" id="account-back-btn" class="back-btn">‹</button>
+      <h2>Account</h2>
+    </header>
+    <div class="settings-scroll">
+      <div class="settings-card">
+        <div class="settings-card-title">Login Info</div>
+        <div class="input-group">
+          <label for="acc-username-input">Username</label>
+          <input type="text" id="acc-username-input" maxlength="20" />
+        </div>
+        <div class="input-group">
+          <label for="acc-password-input">Password</label>
+          <input type="text" id="acc-password-input" placeholder="Not set (using key)" maxlength="32" />
+        </div>
+        <button type="button" id="acc-save-btn" class="primary-btn">Save Account Changes</button>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-title">Privacy Controls</div>
+        <label class="toggle-row">
+          <span>Let people see my stories / status</span>
+          <input type="checkbox" id="toggle-stories-visible" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Allow DMs before friend request accepted (2-msg limit, both ways)</span>
+          <input type="checkbox" id="toggle-dm-before-accept" checked />
+        </label>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-title">Blocked Users</div>
+        <div id="blocked-users-list" class="members-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 6: LISTS SUB-SCREEN (FRIENDS, REQUESTS & ADD USER) -->
+  <div id="lists-screen" class="screen">
+    <header class="settings-header glass">
+      <button type="button" id="lists-back-btn" class="back-btn">‹</button>
+      <h2>Lists</h2>
+    </header>
+    <div class="settings-scroll">
+      <div class="settings-card">
+        <div class="settings-card-title">Add Person by Username</div>
+        <div class="code-row">
+          <input type="text" id="lists-add-user-input" placeholder="Enter username..." maxlength="20" />
+          <button type="button" id="lists-add-user-btn" class="secondary-btn">Add</button>
+        </div>
+      </div>
+      <div class="settings-card">
+        <div class="settings-card-title">Friend Requests</div>
+        <div id="lists-requests-list" class="members-list"></div>
+      </div>
+      <div class="settings-card">
+        <div class="settings-card-title">Accepted Friends</div>
+        <div id="lists-friends-list" class="members-list"></div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.2.0"></script>
+  <script src="app.js?v=1.0.0"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
