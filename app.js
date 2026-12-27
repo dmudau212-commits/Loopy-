@@ -135,6 +135,7 @@
           this.sendPeerMessage({ type: "LOAD_LINK", url });
         }
       }
+      this.onSyncEvent({ mediaUrl: this.baseUrl, localFileName: this.localFileName });
     },
 
     setReady(readyState) {
@@ -283,6 +284,8 @@
       if (!msg || !msg.type) return;
       if (msg.type === "HOST_LOCAL_FILE" && !this.isHost) {
         this.hostStarted = false;
+        this.localFileName = msg.fileName || "video";
+        this.onSyncEvent({ localFileName: this.localFileName });
         this.logChat(`Host loaded local file: "${msg.fileName}". Pick the same file from Phone File, tap Sync, and wait for Host to press Play.`);
       } else if (msg.type === "LOAD_LINK" && !this.isHost) {
         this.loadLink(msg.url, { isHostRole: false, broadcast: false });
@@ -378,15 +381,20 @@
 
   window.loopySync = loopySync;
 
-  // --- 3. LOOPY v1.0.0 GC + PEERJS ROOM CONTROLLER ---
+  // --- 3. LOOPY GC + PERSISTENCE + KEY AUTH CONTROLLER ---
   document.addEventListener("DOMContentLoaded", () => {
     const authScreen = document.getElementById("auth-screen");
     const appScreen = document.getElementById("app-screen");
     const usernameInput = document.getElementById("username-input");
+    const accessKeyInput = document.getElementById("access-key-input");
+    const genKeyBtn = document.getElementById("gen-key-btn");
+    const keyHint = document.getElementById("key-hint");
     const gcNameInput = document.getElementById("gc-name-input");
     const roomCodeInput = document.getElementById("room-code-input");
     const genCodeBtn = document.getElementById("gen-code-btn");
     const enterGcBtn = document.getElementById("enter-gc-btn");
+    const savedRoomsSection = document.getElementById("saved-rooms-section");
+    const savedRoomsList = document.getElementById("saved-rooms-list");
 
     const gcAvatar = document.getElementById("gc-avatar");
     const gcTitle = document.getElementById("gc-title");
@@ -399,6 +407,10 @@
     const copyCodeBtn = document.getElementById("copy-code-btn");
     const toggleWatchBtn = document.getElementById("toggle-watch-btn");
     const leaveGcBtn = document.getElementById("leave-gc-btn");
+
+    const pinnedBar = document.getElementById("pinned-bar");
+    const pinnedPreview = document.getElementById("pinned-preview");
+    const unpinBtn = document.getElementById("unpin-btn");
 
     const watchDock = document.getElementById("watch-dock");
     const localVideo = document.getElementById("local-video");
@@ -430,6 +442,7 @@
     let peer = null;
     let connections = [];
     let currentRoom = "";
+    let currentGcName = "Movie Night GC";
     let currentUser = "";
     let isRoomHost = false;
     let selfSyncedSec = null;
@@ -439,6 +452,179 @@
     const typingUsers = new Set();
     let isTypingLocal = false;
     let typingStopTimer = null;
+
+    const ROOMS_INDEX_KEY = "loopy_rooms_index_v1";
+    const AUTH_KEY = "loopy_auth_v1";
+
+    // --- KEY / PASSWORD AUTH (NO EMAIL / NO PHONE) ---
+    function generateAccessKey() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let out = "LPK-";
+      for (let i = 0; i < 8; i++) out += chars[Math.floor(Math.random() * chars.length)];
+      return out;
+    }
+
+    function hashKey(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16);
+    }
+
+    function loadSavedAuth() {
+      try {
+        return JSON.parse(localStorage.getItem(AUTH_KEY) || "null");
+      } catch {
+        return null;
+      }
+    }
+
+    const existingAuth = loadSavedAuth();
+    if (existingAuth) {
+      if (usernameInput && existingAuth.username) usernameInput.value = existingAuth.username;
+      if (keyHint) keyHint.textContent = "Saved key/password detected — enter it to unlock.";
+    }
+
+    genKeyBtn?.addEventListener("click", () => {
+      const key = generateAccessKey();
+      if (accessKeyInput) {
+        accessKeyInput.type = "text";
+        accessKeyInput.value = key;
+      }
+      if (keyHint) keyHint.textContent = `Generated key: ${key} (save it somewhere safe)`;
+    });
+
+    // --- ROOM PERSISTENCE ---
+    function roomStorageKey(code) {
+      return `loopy_room_${String(code || "").toUpperCase()}`;
+    }
+
+    function getRoomsIndex() {
+      try {
+        const list = JSON.parse(localStorage.getItem(ROOMS_INDEX_KEY) || "[]");
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function loadRoomState(code) {
+      try {
+        const raw = localStorage.getItem(roomStorageKey(code));
+        const parsed = raw ? JSON.parse(raw) : null;
+        return parsed || {
+          code: String(code || "").toUpperCase(),
+          name: "Movie Night GC",
+          mediaUrl: "",
+          localFileName: "",
+          pinned: null,
+          messages: [],
+          updatedAt: Date.now()
+        };
+      } catch {
+        return { code, name: "Movie Night GC", mediaUrl: "", localFileName: "", pinned: null, messages: [], updatedAt: Date.now() };
+      }
+    }
+
+    function saveRoomState(state) {
+      if (!state || !state.code) return;
+      state.updatedAt = Date.now();
+      state.messages = (state.messages || []).slice(-120);
+      try {
+        localStorage.setItem(roomStorageKey(state.code), JSON.stringify(state));
+        const idx = getRoomsIndex().filter((r) => r.code !== state.code);
+        idx.unshift({ code: state.code, name: state.name, updatedAt: state.updatedAt });
+        localStorage.setItem(ROOMS_INDEX_KEY, JSON.stringify(idx.slice(0, 15)));
+      } catch {}
+    }
+
+    function renderSavedRooms() {
+      if (!savedRoomsSection || !savedRoomsList) return;
+      const rooms = getRoomsIndex();
+      savedRoomsList.innerHTML = "";
+      if (rooms.length === 0) {
+        savedRoomsSection.classList.add("hidden");
+        return;
+      }
+      savedRoomsSection.classList.remove("hidden");
+      for (const r of rooms) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "saved-room-chip";
+        const label = document.createElement("span");
+        label.textContent = r.name || r.code;
+        const codeTag = document.createElement("span");
+        codeTag.className = "saved-room-code";
+        codeTag.textContent = r.code;
+        chip.appendChild(label);
+        chip.appendChild(codeTag);
+        chip.addEventListener("click", () => {
+          if (roomCodeInput) roomCodeInput.value = r.code;
+          const st = loadRoomState(r.code);
+          if (gcNameInput && st.name) gcNameInput.value = st.name;
+        });
+        savedRoomsList.appendChild(chip);
+      }
+    }
+    renderSavedRooms();
+
+    let activeRoomState = null;
+
+    function renderPinnedBar() {
+      if (!pinnedBar || !pinnedPreview) return;
+      const pin = activeRoomState && activeRoomState.pinned;
+      if (!pin) {
+        pinnedBar.classList.add("hidden");
+        pinnedPreview.innerHTML = "";
+        return;
+      }
+      pinnedBar.classList.remove("hidden");
+      pinnedPreview.innerHTML = "";
+      if (pin.kind === "sticker" && pin.src) {
+        const img = document.createElement("img");
+        img.className = "pinned-thumb";
+        img.src = pin.src;
+        pinnedPreview.appendChild(img);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = pin.kind === "sticker" ? `${pin.sender}: Sticker` : `${pin.sender}: ${pin.text || ""}`;
+      pinnedPreview.appendChild(txt);
+    }
+
+    function setPinnedMessage(item, broadcastChange = true) {
+      if (!activeRoomState) return;
+      activeRoomState.pinned = item ? {
+        id: item.id,
+        kind: item.kind,
+        sender: item.sender,
+        text: item.text || "",
+        src: item.src || ""
+      } : null;
+      saveRoomState(activeRoomState);
+      renderPinnedBar();
+      if (broadcastChange) {
+        broadcast({ type: "PIN_MSG", sender: currentUser, pinned: activeRoomState.pinned });
+      }
+    }
+
+    unpinBtn?.addEventListener("click", () => setPinnedMessage(null, true));
+
+    function deleteMessageById(msgId, broadcastChange = true) {
+      if (!activeRoomState || !msgId) return;
+      activeRoomState.messages = (activeRoomState.messages || []).filter((m) => m.id !== msgId);
+      if (activeRoomState.pinned && activeRoomState.pinned.id === msgId) {
+        activeRoomState.pinned = null;
+        renderPinnedBar();
+      }
+      saveRoomState(activeRoomState);
+      const node = chatFeed?.querySelector(`[data-msg-id="${msgId}"]`);
+      if (node) node.remove();
+      if (broadcastChange) {
+        broadcast({ type: "DELETE_MSG", sender: currentUser, msgId });
+      }
+    }
 
     const SENDER_COLORS = ["#53bdeb", "#ff9f43", "#a29bfe", "#f368e0", "#00e5a8", "#ffd166"];
     function getUserColor(name) {
@@ -607,8 +793,11 @@
     }
 
     function sendSticker(src) {
-      appendStickerBubble(currentUser || "me", src, true, isRoomHost);
-      broadcast({ type: "STICKER", sender: currentUser || "me", src, isHost: isRoomHost });
+      const msgId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const item = { id: msgId, kind: "sticker", sender: currentUser || "me", src, isHost: isRoomHost, time: formatClock() };
+      recordMessage(item);
+      appendStickerBubble(item, true);
+      broadcast({ type: "STICKER", ...item });
     }
 
     stickerToggleBtn?.addEventListener("click", () => {
@@ -708,6 +897,11 @@
       if (roomCodeInput) roomCodeInput.value = makeCode();
     });
 
+    function formatClock() {
+      const now = new Date();
+      return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+
     let scrollPending = false;
     function scrollToBottom() {
       if (!chatFeed || scrollPending) return;
@@ -725,6 +919,15 @@
       el.textContent = text;
       chatFeed.appendChild(el);
       scrollToBottom();
+    }
+
+    function recordMessage(item) {
+      if (!activeRoomState) return;
+      activeRoomState.messages = activeRoomState.messages || [];
+      if (!activeRoomState.messages.some((m) => m.id === item.id)) {
+        activeRoomState.messages.push(item);
+        saveRoomState(activeRoomState);
+      }
     }
 
     function buildSenderRow(sender, senderIsHost) {
@@ -746,53 +949,76 @@
       return row;
     }
 
-    function appendChatBubble(sender, text, isMe, senderIsHost = false) {
+    function buildMessageActions(item) {
+      const actions = document.createElement("div");
+      actions.className = "msg-actions";
+
+      const pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = "msg-act-btn";
+      pinBtn.textContent = "📌 Pin";
+      pinBtn.addEventListener("click", () => setPinnedMessage(item, true));
+      actions.appendChild(pinBtn);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "msg-act-btn del";
+      delBtn.textContent = "Delete";
+      delBtn.addEventListener("click", () => deleteMessageById(item.id, true));
+      actions.appendChild(delBtn);
+
+      return actions;
+    }
+
+    function appendChatBubble(item, isMe) {
       if (!chatFeed) return;
       const bubble = document.createElement("div");
       bubble.className = `msg-bubble ${isMe ? "me" : "other"}`;
+      if (item.id) bubble.dataset.msgId = item.id;
 
-      if (!isMe) bubble.appendChild(buildSenderRow(sender, senderIsHost));
+      if (!isMe) bubble.appendChild(buildSenderRow(item.sender, Boolean(item.isHost)));
 
       const bodyEl = document.createElement("span");
-      bodyEl.textContent = text;
+      bodyEl.textContent = item.text || "";
       bubble.appendChild(bodyEl);
 
       const timeEl = document.createElement("span");
       timeEl.className = "msg-time";
-      const now = new Date();
-      timeEl.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      timeEl.textContent = item.time || formatClock();
       bubble.appendChild(timeEl);
 
+      bubble.appendChild(buildMessageActions(item));
       chatFeed.appendChild(bubble);
       scrollToBottom();
     }
 
-    function appendStickerBubble(sender, src, isMe, senderIsHost = false) {
+    function appendStickerBubble(item, isMe) {
       if (!chatFeed) return;
       const bubble = document.createElement("div");
       bubble.className = `msg-bubble sticker-bubble ${isMe ? "me" : "other"}`;
+      if (item.id) bubble.dataset.msgId = item.id;
 
-      if (!isMe) bubble.appendChild(buildSenderRow(sender, senderIsHost));
+      if (!isMe) bubble.appendChild(buildSenderRow(item.sender, Boolean(item.isHost)));
 
       const wrap = document.createElement("div");
       wrap.className = "sticker-msg-wrap";
 
       const img = document.createElement("img");
       img.className = "sticker-img";
-      img.src = src;
-      img.alt = `${sender} sticker`;
+      img.src = item.src;
+      img.alt = `${item.sender} sticker`;
       wrap.appendChild(img);
 
       if (!isMe) {
         const saveBtn = document.createElement("button");
         saveBtn.type = "button";
         saveBtn.className = "sticker-save-pill";
-        const alreadySaved = loadUserStickers().includes(src);
+        const alreadySaved = loadUserStickers().includes(item.src);
         saveBtn.textContent = alreadySaved ? "Saved ✓" : "+ Save";
         if (alreadySaved) saveBtn.classList.add("saved");
 
         saveBtn.addEventListener("click", () => {
-          addStickerSrc(src);
+          addStickerSrc(item.src);
           saveBtn.textContent = "Saved ✓";
           saveBtn.classList.add("saved");
         });
@@ -800,6 +1026,7 @@
       }
 
       bubble.appendChild(wrap);
+      bubble.appendChild(buildMessageActions(item));
       chatFeed.appendChild(bubble);
       scrollToBottom();
     }
@@ -864,11 +1091,41 @@
         if (data.type === "CHAT") {
           typingUsers.delete(peerName);
           updateTypingBanner();
-          appendChatBubble(peerName, data.text || "", false, Boolean(data.isHost));
+          const item = {
+            id: data.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            kind: "text",
+            sender: peerName,
+            text: data.text || "",
+            isHost: Boolean(data.isHost),
+            time: data.time || formatClock()
+          };
+          recordMessage(item);
+          appendChatBubble(item, false);
           return;
         }
         if (data.type === "STICKER" && data.src) {
-          appendStickerBubble(peerName, data.src, false, Boolean(data.isHost));
+          const item = {
+            id: data.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            kind: "sticker",
+            sender: peerName,
+            src: data.src,
+            isHost: Boolean(data.isHost),
+            time: data.time || formatClock()
+          };
+          recordMessage(item);
+          appendStickerBubble(item, false);
+          return;
+        }
+        if (data.type === "DELETE_MSG" && data.msgId) {
+          deleteMessageById(data.msgId, false);
+          return;
+        }
+        if (data.type === "PIN_MSG") {
+          if (activeRoomState) {
+            activeRoomState.pinned = data.pinned || null;
+            saveRoomState(activeRoomState);
+            renderPinnedBar();
+          }
           return;
         }
         if (data.type === "READY_STATE") {
@@ -903,7 +1160,7 @@
 
     function connectPeerRoom(code) {
       if (typeof Peer === "undefined") {
-        appendSystemPill("Offline / PeerJS still loading — chat & local player still work.");
+        appendSystemPill("Offline / PeerJS still loading — saved chat & local player still work.");
         return;
       }
 
@@ -953,21 +1210,62 @@
       placeholderEl: videoPlaceholder,
       sendFn: (msg) => broadcast({ ...msg, sender: currentUser, isHost: isRoomHost }),
       logChat: (txt) => appendSystemPill(txt),
-      onSyncEvent: ({ selfSyncedAt } = {}) => {
+      onSyncEvent: ({ selfSyncedAt, mediaUrl, localFileName } = {}) => {
         if (typeof selfSyncedAt === "number") selfSyncedSec = selfSyncedAt;
+        if (activeRoomState) {
+          if (typeof mediaUrl === "string") activeRoomState.mediaUrl = mediaUrl;
+          if (typeof localFileName === "string") activeRoomState.localFileName = localFileName;
+          saveRoomState(activeRoomState);
+        }
         renderRoster();
       }
     });
 
     enterGcBtn?.addEventListener("click", () => {
       currentUser = (usernameInput?.value || "").trim() || "guest";
-      const gcName = (gcNameInput?.value || "").trim() || "Movie Night GC";
+      const rawKey = (accessKeyInput?.value || "").trim();
+      const authRecord = loadSavedAuth();
+      if (rawKey) {
+        const hash = hashKey(rawKey);
+        if (authRecord && authRecord.username === currentUser && authRecord.keyHash && authRecord.keyHash !== hash) {
+          showScreenAlert("ERROR", "Wrong access key/password for this username.");
+          return;
+        }
+        try {
+          localStorage.setItem(AUTH_KEY, JSON.stringify({ username: currentUser, keyHash: hash }));
+        } catch {}
+      }
+
+      currentGcName = (gcNameInput?.value || "").trim() || "Movie Night GC";
       currentRoom = (roomCodeInput?.value || "").trim().toUpperCase() || makeCode();
       if (roomCodeInput) roomCodeInput.value = currentRoom;
 
-      if (gcAvatar) gcAvatar.textContent = gcName.charAt(0).toUpperCase() || "L";
-      if (gcTitle) gcTitle.textContent = gcName;
+      activeRoomState = loadRoomState(currentRoom);
+      activeRoomState.name = currentGcName;
+      saveRoomState(activeRoomState);
+
+      if (gcAvatar) gcAvatar.textContent = currentGcName.charAt(0).toUpperCase() || "L";
+      if (gcTitle) gcTitle.textContent = currentGcName;
       if (gcStatus) gcStatus.textContent = `@${currentUser} • Room: ${currentRoom}`;
+
+      // Restore saved messages & pin
+      if (chatFeed) {
+        chatFeed.innerHTML = `<div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>`;
+        for (const item of activeRoomState.messages || []) {
+          const isMe = item.sender === currentUser;
+          if (item.kind === "sticker") appendStickerBubble(item, isMe);
+          else appendChatBubble(item, isMe);
+        }
+      }
+      renderPinnedBar();
+
+      // Restore last movie link if saved
+      if (activeRoomState.mediaUrl) {
+        if (urlInput) urlInput.value = activeRoomState.mediaUrl;
+        loopySync.loadLink(activeRoomState.mediaUrl, { isHostRole: false, broadcast: false });
+      } else if (activeRoomState.localFileName) {
+        appendSystemPill(`Saved movie in this room: "${activeRoomState.localFileName}" (pick file to replay).`);
+      }
 
       authScreen?.classList.remove("active");
       appScreen?.classList.add("active");
@@ -991,6 +1289,7 @@
     });
 
     leaveGcBtn?.addEventListener("click", () => {
+      if (activeRoomState) saveRoomState(activeRoomState);
       sendTypingState(false);
       typingUsers.clear();
       updateTypingBanner();
@@ -1025,6 +1324,7 @@
 
       appScreen?.classList.remove("active");
       authScreen?.classList.add("active");
+      renderSavedRooms();
     });
 
     loadUrlBtn?.addEventListener("click", () => {
@@ -1097,8 +1397,17 @@
         msgInput.value = "";
         msgInput.focus();
       }
-      appendChatBubble(currentUser || "me", text, true, isRoomHost);
-      broadcast({ type: "CHAT", sender: currentUser || "me", text, isHost: isRoomHost });
+      const item = {
+        id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        kind: "text",
+        sender: currentUser || "me",
+        text,
+        isHost: isRoomHost,
+        time: formatClock()
+      };
+      recordMessage(item);
+      appendChatBubble(item, true);
+      broadcast({ type: "CHAT", ...item });
     }
 
     sendBtn?.addEventListener("click", sendChatMessage);
