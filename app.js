@@ -44,7 +44,8 @@
     banner.style.display = "block";
     banner.style.borderColor = kind === "LAG" ? "#ffaa00" : kind === "SAVED" ? "#00a884" : "#ea4335";
     banner.textContent = `[${kind}] ${message}`;
-    setTimeout(() => { banner.style.display = "none"; }, 4500);
+    clearTimeout(showScreenAlert._t);
+    showScreenAlert._t = setTimeout(() => { banner.style.display = "none"; }, 4500);
   }
 
   window.addEventListener("error", (event) => {
@@ -193,12 +194,15 @@
   };
 
   function boot() {
-    applyThemePrefs(loadThemePrefs());
+    let themePrefs = loadThemePrefs();
+    applyThemePrefs(themePrefs);
 
     const setupScreen = document.getElementById("setup-screen");
     const homeScreen = document.getElementById("home-screen");
     const appScreen = document.getElementById("app-screen");
+    const settingsScreen = document.getElementById("settings-screen");
 
+    // Setup
     const setupAvatarInput = document.getElementById("setup-avatar-input");
     const setupAvatarPreview = document.getElementById("setup-avatar-preview");
     const setupAvatarPlaceholder = document.getElementById("setup-avatar-placeholder");
@@ -211,11 +215,13 @@
     const pwReqLabel = document.getElementById("pw-req-label");
     const finishSetupBtn = document.getElementById("finish-setup-btn");
 
+    // Home
     const homeUserAvatar = document.getElementById("home-user-avatar");
     const homeUserInitial = document.getElementById("home-user-initial");
     const homeMenuBtn = document.getElementById("home-menu-btn");
     const homeMenuDrawer = document.getElementById("home-menu-drawer");
     const menuAccountBtn = document.getElementById("menu-account-btn");
+    const homeAvatarInput = document.getElementById("home-avatar-input");
     const menuCreateRoomBtn = document.getElementById("menu-create-room-btn");
     const menuJoinCodeBtn = document.getElementById("menu-join-code-btn");
     const menuResetProfileBtn = document.getElementById("menu-reset-profile-btn");
@@ -230,9 +236,8 @@
     const joinRoomBtn = document.getElementById("join-room-btn");
     const newRoomQuickBtn = document.getElementById("new-room-quick-btn");
 
-    // Stories refs
+    // Stories
     const storiesTray = document.getElementById("stories-tray");
-    const storyMineCard = document.getElementById("story-mine-card");
     const storyMineTitle = document.getElementById("story-mine-title");
     const storyMineSub = document.getElementById("story-mine-sub");
     const storyMineViewersBtn = document.getElementById("story-mine-viewers-btn");
@@ -258,4 +263,12 @@
     const storyViewerClose = document.getElementById("story-viewer-close");
     const storyViewerStage = document.getElementById("story-viewer-stage");
     const storyTapLeft = document.getElementById("story-tap-left");
-    const storyTapRight = document.getElementById("story-tap-right
+    const storyTapRight = document.getElementById("story-tap-right");
+    const storyReplyInput = document.getElementById("story-reply-input");
+    const storyReplySend = document.getElementById("story-reply-send");
+    const storyViewersSheet = document.getElementById("story-viewers-sheet");
+    const closeViewersSheet = document.getElementById("close-viewers-sheet");
+    const storyViewersList = document.getElementById("story-viewers-list");
+
+    // Modals
+    const createRoomModal = document.getElementById("create-room
