@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.0.0" />
+  <link rel="stylesheet" href="style.css?v=1.2.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
 <body class="theme-system" data-accent="emerald">
 
-  <!-- SCREEN 1: 3-OPTION SETUP (NAME, GENERATED KEY + CHECK, PASSWORD) -->
+  <!-- SCREEN 1: 3-OPTION SETUP -->
   <div id="setup-screen" class="screen active">
     <div class="auth-card glass">
       <div class="setup-top">
@@ -45,4 +45,251 @@
         <input type="password" id="password-input" placeholder="Create password..." maxlength="32" autocomplete="off" />
       </div>
 
-      <button type="button" id="finish-setup-btn
+      <button type="button" id="finish-setup-btn" class="primary-btn">Enter Loopy</button>
+    </div>
+  </div>
+
+  <!-- SCREEN 2: HOME INBOX -->
+  <div id="home-screen" class="screen">
+    <header class="inbox-header glass">
+      <div class="inbox-brand">
+        <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
+        <div id="home-user-initial" class="mini-avatar-fallback">L</div>
+        <h1>Loopy</h1>
+      </div>
+      <div class="inbox-header-actions">
+        <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room">+</button>
+        <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu">⋮</button>
+      </div>
+    </header>
+
+    <aside id="home-menu-drawer" class="popup-menu glass hidden">
+      <button type="button" id="menu-account-btn" class="menu-item">Account & Theme Settings</button>
+      <label class="menu-item">
+        Change Profile Picture
+        <input type="file" id="home-avatar-input" accept="image/*" hidden />
+      </label>
+      <button type="button" id="menu-create-room-btn" class="menu-item">Create Watch Room</button>
+      <button type="button" id="menu-join-code-btn" class="menu-item">Join Room by Key</button>
+      <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Switch Account</button>
+    </aside>
+
+    <div class="search-wrap">
+      <button type="button" id="oculon-bar" class="search-pill">
+        <span class="oculon-ring"></span>
+        <span>Ask Oculon</span>
+      </button>
+      <div id="oculon-toast" class="oculon-toast hidden">Oculon not available yet</div>
+      <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Search for rooms/chats" autocomplete="off" />
+      <div id="people-search-results" class="people-search-results hidden"></div>
+    </div>
+
+    <section id="tab-chats" class="tab-panel active">
+      <div id="chats-list" class="inbox-list"></div>
+    </section>
+
+    <section id="tab-status" class="tab-panel">
+      <div class="stories-tray-wrap">
+        <div id="stories-tray" class="stories-tray"></div>
+      </div>
+
+      <div id="story-mine-card" class="story-mine-card">
+        <div class="story-mine-meta">
+          <strong id="story-mine-title">My Story</strong>
+          <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker story</span>
+        </div>
+        <div class="story-mine-actions">
+          <button type="button" id="story-mine-viewers-btn" class="secondary-btn small hidden">Viewers</button>
+          <button type="button" id="story-mine-add-btn" class="primary-btn small">+ Add</button>
+        </div>
+      </div>
+
+      <div class="story-section-head">
+        <span>Recent Updates</span>
+        <button type="button" id="open-story-creator-btn" class="add-sticker-btn">+ Create Story</button>
+      </div>
+      <div id="status-list" class="inbox-list"></div>
+    </section>
+
+    <section id="tab-rooms" class="tab-panel">
+      <div class="rooms-top-bar">
+        <button type="button" id="create-room-btn" class="primary-btn small">+ Create Room</button>
+        <button type="button" id="join-room-btn" class="secondary-btn small">Join Key</button>
+      </div>
+      <div id="rooms-list" class="inbox-list"></div>
+    </section>
+
+    <nav class="bottom-nav glass">
+      <button type="button" class="nav-tab active" data-tab="chats">
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg></span>
+        <span class="nav-label">Chats</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="status">
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg></span>
+        <span class="nav-label">Status</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="rooms">
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg></span>
+        <span class="nav-label">Rooms</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- SCREEN 3: ROOM / GC + SPLIT-SCREEN PLAYER -->
+  <div id="app-screen" class="screen">
+    <header class="gc-header glass">
+      <div class="gc-info">
+        <button type="button" id="back-to-home-btn" class="back-btn" title="Back to Inbox">‹</button>
+        <div class="gc-avatar-wrap">
+          <img id="gc-avatar-img" class="gc-avatar-img hidden" alt="GC" />
+          <div class="gc-avatar" id="gc-avatar">M</div>
+        </div>
+        <div class="gc-meta">
+          <h2 id="gc-title">Movie Night GC</h2>
+          <span id="gc-status" class="status-text">@user • Room: LOOP-88</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="members-btn" class="count-pill" title="Room members & sync status">👥 <span id="member-count">1</span></button>
+        <button type="button" id="share-room-btn" class="copy-pill" title="Share Room Invite">Share</button>
+        <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">🎬 Watch</button>
+        <button type="button" id="room-menu-btn" class="icon-circle-btn small" title="Room settings">⋮</button>
+      </div>
+    </header>
+
+    <div id="dm-limit-banner" class="dm-limit-banner hidden"></div>
+
+    <aside id="room-menu-drawer" class="members-drawer glass hidden" aria-label="Room settings">
+      <div class="drawer-head">
+        <span>Room Menu</span>
+        <button type="button" id="close-room-menu-btn" class="icon-close">✕</button>
+      </div>
+      <div class="room-menu-actions">
+        <button type="button" id="room-add-people-btn" class="menu-item">+ Add People (Share Invite)</button>
+        <label class="menu-item">
+          Change GC Picture
+          <input type="file" id="room-avatar-change-input" accept="image/*" hidden />
+        </label>
+        <button type="button" id="leave-gc-btn" class="menu-item danger">Exit to Inbox</button>
+      </div>
+      <div id="owner-settings-block" class="owner-block hidden">
+        <div class="sub-head">Owner Controls</div>
+        <label class="toggle-row">
+          <span>Allow admins to accept requests</span>
+          <input type="checkbox" id="toggle-admins-accept" checked />
+        </label>
+      </div>
+      <div id="requests-block" class="owner-block hidden">
+        <div class="sub-head">Join Requests</div>
+        <div id="requests-list" class="requests-list"></div>
+      </div>
+      <div class="sub-head">Members & Admins</div>
+      <div id="admin-members-list" class="members-list"></div>
+    </aside>
+
+    <div id="pinned-bar" class="pinned-bar hidden">
+      <span class="pinned-label">📌 Pinned</span>
+      <div id="pinned-preview" class="pinned-preview"></div>
+      <button type="button" id="unpin-btn" class="icon-close" title="Unpin">✕</button>
+    </div>
+
+    <aside id="members-drawer" class="members-drawer glass hidden" aria-label="Room members">
+      <div class="drawer-head">
+        <span>Room Sync & Roster</span>
+        <button type="button" id="close-members-btn" class="icon-close">✕</button>
+      </div>
+      <div id="members-list" class="members-list"></div>
+    </aside>
+
+    <section id="watch-dock" class="watch-dock hidden">
+      <div class="video-wrapper">
+        <video id="local-video" class="hidden" controls playsinline></video>
+        <iframe id="embed-frame" class="hidden" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+        <div id="video-placeholder" class="video-placeholder">
+          <p>Load a local movie file or paste a video link below</p>
+        </div>
+      </div>
+      <div class="player-bar glass">
+        <label class="file-btn">📁 Phone File<input type="file" id="file-picker" accept="video/*" hidden /></label>
+        <input type="text" id="url-input" placeholder="Paste YouTube or .mp4 link..." />
+        <button type="button" id="load-url-btn" class="mini-btn">Load</button>
+        <button type="button" id="sync-now-btn" class="sync-btn hidden" title="Snap to Host Timestamp">🔄 Sync</button>
+        <button type="button" id="ready-btn" class="ready-btn" data-ready="false">⏳ Not Ready</button>
+      </div>
+    </section>
+
+    <main id="chat-feed" class="chat-feed">
+      <div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>
+    </main>
+
+    <section id="sticker-drawer" class="sticker-drawer glass hidden" aria-label="Sticker studio">
+      <div class="drawer-head">
+        <span>Sticker Studio</span>
+        <div class="sticker-head-actions">
+          <button type="button" id="sticker-studio-toggle" class="add-sticker-btn">+ Create</button>
+          <button type="button" id="close-sticker-btn" class="icon-close">✕</button>
+        </div>
+      </div>
+      <div id="sticker-creator" class="sticker-creator hidden">
+        <div class="creator-preview-row">
+          <canvas id="sticker-canvas" width="256" height="256" class="sticker-canvas"></canvas>
+          <div class="creator-controls">
+            <label class="file-btn">📷 Pick Photo<input type="file" id="sticker-file-input" accept="image/*" hidden /></label>
+            <input type="text" id="sticker-caption-input" placeholder="Caption (optional)..." maxlength="24" />
+            <div class="creator-btns">
+              <button type="button" id="save-created-sticker-btn" class="mini-btn">Save</button>
+              <button type="button" id="cancel-creator-btn" class="exit-pill">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="sticker-grid" class="sticker-grid"></div>
+    </section>
+
+    <div id="typing-indicator" class="typing-indicator hidden"></div>
+
+    <footer class="chat-composer glass">
+      <button type="button" id="sticker-toggle-btn" class="sticker-btn" title="Stickers">🎭</button>
+      <input type="text" id="msg-input" placeholder="Message GC..." autocomplete="off" />
+      <button type="button" id="send-btn" class="send-btn" aria-label="Send">➤</button>
+    </footer>
+  </div>
+
+  <!-- SCREEN 4: SETTINGS & THEME -->
+  <div id="settings-screen" class="screen">
+    <header class="settings-header glass">
+      <button type="button" id="settings-back-btn" class="back-btn">‹</button>
+      <h2>Account & Theme</h2>
+    </header>
+    <div class="settings-scroll">
+      <div class="settings-profile-hero">
+        <label class="settings-avatar-btn" title="Change profile picture">
+          <img id="settings-avatar-img" class="hidden" alt="Avatar" />
+          <span id="settings-avatar-initial">L</span>
+          <input type="file" id="settings-avatar-input" accept="image/*" hidden />
+        </label>
+        <div id="settings-username-label" class="settings-username-label">@user</div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-title">Appearance</div>
+        <label class="input-group" style="margin-bottom:0;">
+          <label for="theme-mode-select">Theme Mode</label>
+          <select id="theme-mode-select" class="theme-select">
+            <option value="system">System Default</option>
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </select>
+        </label>
+        <div class="accent-swatches">
+          <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;"></button>
+          <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;"></button>
+          <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;"></button>
+          <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;"></button>
+          <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;"></button>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-title">Friends & Blocked</div>
+        <div id="friends-
