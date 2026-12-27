@@ -4,62 +4,192 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.1.0" />
+  <link rel="stylesheet" href="style.css?v=1.2.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00e5a8" />
 </head>
 <body>
 
-  <!-- SCREEN 1: KEY/PASSWORD LOGIN & GC ROOM ENTRY -->
-  <div id="auth-screen" class="screen active">
+  <!-- SCREEN 1: 3-OPTION SETUP (NAME, GENERATED KEY + CHECK, PASSWORD) -->
+  <div id="setup-screen" class="screen active">
     <div class="auth-card glass">
-      <div class="logo-badge">L</div>
+      <div class="setup-top">
+        <div class="logo-badge">L</div>
+        <label class="avatar-picker-btn" title="Add profile picture">
+          <img id="setup-avatar-preview" class="avatar-preview hidden" alt="Profile preview" />
+          <span id="setup-avatar-placeholder">+ Pic</span>
+          <input type="file" id="setup-avatar-input" accept="image/*" hidden />
+        </label>
+      </div>
+
       <h1>Loopy</h1>
       <p class="subtitle">Watch together. Text in real time. Zero tab switching.</p>
 
+      <!-- Option 1: Name -->
       <div class="input-group">
-        <label for="username-input">Choose a Username</label>
+        <label for="username-input">1. Your Name</label>
         <input type="text" id="username-input" placeholder="e.g. danny_01" maxlength="20" autocomplete="off" />
       </div>
 
+      <!-- Option 2: Generated Key + Accept Check -->
       <div class="input-group">
-        <label for="access-key-input">Access Key or Password (No email / no phone)</label>
+        <label for="generated-key-input">2. Generated Key (tap ✓ to accept)</label>
         <div class="code-row">
-          <input type="password" id="access-key-input" placeholder="Create password or use key" maxlength="32" autocomplete="off" />
-          <button type="button" id="gen-key-btn" class="secondary-btn">Key</button>
+          <input type="text" id="generated-key-input" readonly />
+          <button type="button" id="regen-key-btn" class="secondary-btn" title="New key">↻</button>
+          <button type="button" id="accept-key-btn" class="check-btn" data-accepted="false" title="Accept generated key">✓</button>
         </div>
-        <span id="key-hint" class="field-hint"></span>
+        <span id="key-status-hint" class="field-hint">Not accepted yet — enter a password below or tap ✓</span>
       </div>
 
+      <!-- Option 3: Password (Optional if key accepted) -->
       <div class="input-group">
-        <label for="gc-name-input">Group Chat Name</label>
-        <input type="text" id="gc-name-input" placeholder="e.g. Late Night Movies" maxlength="28" value="Movie Night GC" />
+        <label for="password-input">3. Password <span id="pw-req-label">(required unless ✓ key accepted)</span></label>
+        <input type="password" id="password-input" placeholder="Create password..." maxlength="32" autocomplete="off" />
       </div>
 
-      <div class="input-group">
-        <label for="room-code-input">Room Code (Share with friends)</label>
-        <div class="code-row">
-          <input type="text" id="room-code-input" placeholder="LOOP-88" maxlength="12" autocomplete="off" />
-          <button type="button" id="gen-code-btn" class="secondary-btn">New</button>
-        </div>
-      </div>
-
-      <button type="button" id="enter-gc-btn" class="primary-btn">Log On to GC</button>
-
-      <div id="saved-rooms-section" class="saved-rooms hidden">
-        <div class="saved-rooms-head">Saved Rooms</div>
-        <div id="saved-rooms-list" class="saved-rooms-list"></div>
-      </div>
+      <button type="button" id="finish-setup-btn" class="primary-btn">Enter Loopy</button>
     </div>
   </div>
 
-  <!-- SCREEN 2: MAIN GLASS GC + SPLIT-SCREEN PLAYER -->
+  <!-- SCREEN 2: HOME INBOX (CHATS / STATUS / ROOMS — NO CALLS) -->
+  <div id="home-screen" class="screen">
+    <header class="inbox-header glass">
+      <div class="inbox-brand">
+        <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
+        <div id="home-user-initial" class="mini-avatar-fallback">L</div>
+        <h1>Loopy</h1>
+      </div>
+      <div class="inbox-header-actions">
+        <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room">+</button>
+        <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu">⋮</button>
+      </div>
+    </header>
+
+    <!-- Home 3-Dot Menu -->
+    <aside id="home-menu-drawer" class="popup-menu glass hidden">
+      <label class="menu-item">
+        Change Profile Picture
+        <input type="file" id="home-avatar-input" accept="image/*" hidden />
+      </label>
+      <button type="button" id="menu-create-room-btn" class="menu-item">Create Watch Room</button>
+      <button type="button" id="menu-join-code-btn" class="menu-item">Join Room by Key</button>
+      <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Switch Account</button>
+    </aside>
+
+    <!-- Two-Step Search Bar (Ask Oculon -> Search for rooms/chats) -->
+    <div class="search-wrap">
+      <button type="button" id="oculon-bar" class="search-pill">
+        <span class="oculon-ring"></span>
+        <span>Ask Oculon</span>
+      </button>
+      <div id="oculon-toast" class="oculon-toast hidden">Oculon not available yet</div>
+      <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Search for rooms/chats" autocomplete="off" />
+    </div>
+
+    <!-- TAB CONTENT: CHATS -->
+    <section id="tab-chats" class="tab-panel active">
+      <div id="chats-list" class="inbox-list"></div>
+    </section>
+
+    <!-- TAB CONTENT: STATUS -->
+    <section id="tab-status" class="tab-panel">
+      <div class="status-composer glass">
+        <label class="file-btn">
+          📷 Photo
+          <input type="file" id="status-photo-input" accept="image/*" hidden />
+        </label>
+        <input type="text" id="status-text-input" placeholder="Post a status update..." maxlength="120" />
+        <button type="button" id="post-status-btn" class="mini-btn">Post</button>
+      </div>
+      <div id="status-list" class="inbox-list"></div>
+    </section>
+
+    <!-- TAB CONTENT: ROOMS -->
+    <section id="tab-rooms" class="tab-panel">
+      <div class="rooms-top-bar">
+        <button type="button" id="create-room-btn" class="primary-btn small">+ Create Room</button>
+        <button type="button" id="join-room-btn" class="secondary-btn small">Join Key</button>
+      </div>
+      <div id="rooms-list" class="inbox-list"></div>
+    </section>
+
+    <!-- Bottom Navigation: Chats / Status / Rooms (No Calls) -->
+    <nav class="bottom-nav glass">
+      <button type="button" class="nav-tab active" data-tab="chats">
+        <span class="nav-icon">💬</span>
+        <span class="nav-label">Chats</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="status">
+        <span class="nav-icon">◎</span>
+        <span class="nav-label">Status</span>
+      </button>
+      <button type="button" class="nav-tab" data-tab="rooms">
+        <span class="nav-icon">🎬</span>
+        <span class="nav-label">Rooms</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: CREATE ROOM -->
+  <div id="create-room-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head">
+        <span>Create Room</span>
+        <button type="button" id="close-create-modal" class="icon-close">✕</button>
+      </div>
+      <div class="setup-top" style="margin-bottom:10px;">
+        <label class="avatar-picker-btn" title="Room picture">
+          <img id="room-pic-preview" class="avatar-preview hidden" alt="Room pic" />
+          <span id="room-pic-placeholder">GC Pic</span>
+          <input type="file" id="room-pic-input" accept="image/*" hidden />
+        </label>
+        <div style="flex:1;min-width:0;">
+          <input type="text" id="new-room-name" placeholder="e.g. Late Night Movies" maxlength="28" />
+        </div>
+      </div>
+      <button type="button" id="confirm-create-room" class="primary-btn">Create & Open Room</button>
+    </div>
+  </div>
+
+  <!-- MODAL: JOIN BY ROOM KEY -->
+  <div id="join-room-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head">
+        <span>Join Room by Key</span>
+        <button type="button" id="close-join-modal" class="icon-close">✕</button>
+      </div>
+      <div class="input-group">
+        <label for="join-key-input">Paste Room Key / Invite Code</label>
+        <input type="text" id="join-key-input" placeholder="LOOP-XXXX" maxlength="16" autocomplete="off" />
+      </div>
+      <button type="button" id="confirm-join-room" class="primary-btn">Send Join Request</button>
+    </div>
+  </div>
+
+  <!-- MODAL: SHARE ROOM (TIKTOK-STYLE CONTACT PICKER) -->
+  <div id="share-modal" class="modal-backdrop hidden">
+    <div class="modal-card glass">
+      <div class="drawer-head">
+        <span>Share Room (Key expires in 2h)</span>
+        <button type="button" id="close-share-modal" class="icon-close">✕</button>
+      </div>
+      <div id="share-expiry-note" class="share-expiry-note"></div>
+      <div id="share-contacts-list" class="share-contacts-list"></div>
+    </div>
+  </div>
+
+  <!-- SCREEN 3: ROOM / GC + SPLIT-SCREEN PLAYER -->
   <div id="app-screen" class="screen">
 
     <!-- TOP HEADER -->
     <header class="gc-header glass">
       <div class="gc-info">
-        <div class="gc-avatar" id="gc-avatar">M</div>
+        <button type="button" id="back-to-home-btn" class="back-btn" title="Back to Inbox">‹</button>
+        <div class="gc-avatar-wrap">
+          <img id="gc-avatar-img" class="gc-avatar-img hidden" alt="GC" />
+          <div class="gc-avatar" id="gc-avatar">M</div>
+        </div>
         <div class="gc-meta">
           <h2 id="gc-title">Movie Night GC</h2>
           <span id="gc-status" class="status-text">@user • Room: LOOP-88</span>
@@ -69,17 +199,51 @@
         <button type="button" id="members-btn" class="count-pill" title="Room members & sync status">
           👥 <span id="member-count">1</span>
         </button>
-        <button type="button" id="copy-code-btn" class="copy-pill" title="Copy Room Code">
-          Code
+        <button type="button" id="share-room-btn" class="copy-pill" title="Share Room Invite">
+          Share
         </button>
         <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">
           🎬 Watch
         </button>
-        <button type="button" id="leave-gc-btn" class="exit-pill" title="Leave (Room stays saved)">
-          Exit
-        </button>
+        <button type="button" id="room-menu-btn" class="icon-circle-btn small" title="Room settings">⋮</button>
       </div>
     </header>
+
+    <!-- ROOM 3-DOT SETTINGS & ADMIN DRAWER -->
+    <aside id="room-menu-drawer" class="members-drawer glass hidden" aria-label="Room settings">
+      <div class="drawer-head">
+        <span>Room Menu</span>
+        <button type="button" id="close-room-menu-btn" class="icon-close">✕</button>
+      </div>
+
+      <div class="room-menu-actions">
+        <button type="button" id="room-add-people-btn" class="menu-item">+ Add People (Share Invite)</button>
+        <label class="menu-item">
+          Change GC Picture
+          <input type="file" id="room-avatar-change-input" accept="image/*" hidden />
+        </label>
+        <button type="button" id="leave-gc-btn" class="menu-item danger">Exit to Inbox</button>
+      </div>
+
+      <!-- OWNER-ONLY GLOBAL ADMIN PERMISSION TOGGLE -->
+      <div id="owner-settings-block" class="owner-block hidden">
+        <div class="sub-head">Owner Controls</div>
+        <label class="toggle-row">
+          <span>Allow admins to accept requests</span>
+          <input type="checkbox" id="toggle-admins-accept" checked />
+        </label>
+      </div>
+
+      <!-- PENDING JOIN REQUESTS -->
+      <div id="requests-block" class="owner-block hidden">
+        <div class="sub-head">Join Requests</div>
+        <div id="requests-list" class="requests-list"></div>
+      </div>
+
+      <!-- MEMBERS & ADMIN LIST -->
+      <div class="sub-head">Members & Admins</div>
+      <div id="admin-members-list" class="members-list"></div>
+    </aside>
 
     <!-- PINNED MESSAGE BAR -->
     <div id="pinned-bar" class="pinned-bar hidden">
@@ -167,7 +331,7 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.1.0"></script>
+  <script src="app.js?v=1.2.0"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
