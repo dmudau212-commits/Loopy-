@@ -6,9 +6,9 @@
   <title>Loopy — Watch & Chat</title>
   <link rel="stylesheet" href="style.css?v=1.0.0" />
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#00e5a8" />
+  <meta name="theme-color" content="#00a884" />
 </head>
-<body>
+<body class="theme-system" data-accent="emerald">
 
   <!-- SCREEN 1: 3-OPTION SETUP (NAME, GENERATED KEY + CHECK, PASSWORD) -->
   <div id="setup-screen" class="screen active">
@@ -229,7 +229,6 @@
         <button type="button" id="leave-gc-btn" class="menu-item danger">Exit to Inbox</button>
       </div>
 
-      <!-- OWNER-ONLY GLOBAL ADMIN PERMISSION TOGGLE -->
       <div id="owner-settings-block" class="owner-block hidden">
         <div class="sub-head">Owner Controls</div>
         <label class="toggle-row">
@@ -238,13 +237,11 @@
         </label>
       </div>
 
-      <!-- PENDING JOIN REQUESTS -->
       <div id="requests-block" class="owner-block hidden">
         <div class="sub-head">Join Requests</div>
         <div id="requests-list" class="requests-list"></div>
       </div>
 
-      <!-- MEMBERS & ADMIN LIST -->
       <div class="sub-head">Members & Admins</div>
       <div id="admin-members-list" class="members-list"></div>
     </aside>
@@ -377,7 +374,7 @@
           <span class="settings-row-icon">💬</span>
           <span class="settings-row-text">
             <span class="settings-row-title">Chats</span>
-            <span class="settings-row-sub">History and display preferences</span>
+            <span class="settings-row-sub">Theme, dark/light mode &amp; chat colors</span>
           </span>
         </button>
 
@@ -452,6 +449,38 @@
       <div class="settings-card">
         <div class="settings-card-title">Accepted Friends</div>
         <div id="lists-friends-list" class="members-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCREEN 7: CHATS APPEARANCE (SYSTEM DARK/LIGHT + COLOR PICKER) -->
+  <div id="chats-settings-screen" class="screen">
+    <header class="settings-header glass">
+      <button type="button" id="chats-settings-back-btn" class="back-btn">‹</button>
+      <h2>Chats</h2>
+    </header>
+    <div class="settings-scroll">
+      <div class="settings-card">
+        <div class="settings-card-title">Appearance</div>
+        <div class="input-group" style="margin-bottom:0;">
+          <label for="theme-mode-select">Theme Mode</label>
+          <select id="theme-mode-select" class="theme-select">
+            <option value="system">System (Auto Dark / Light)</option>
+            <option value="dark">Dark Mode</option>
+            <option value="light">Light Mode</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="settings-card">
+        <div class="settings-card-title">Chat Color</div>
+        <div class="accent-swatches">
+          <button type="button" class="accent-swatch" data-accent="emerald" style="background:#00a884;" title="WhatsApp Emerald"></button>
+          <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;" title="Ocean Blue"></button>
+          <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;" title="Violet"></button>
+          <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;" title="Sunset Coral"></button>
+          <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;" title="Rose"></button>
+        </div>
       </div>
     </div>
   </div>
