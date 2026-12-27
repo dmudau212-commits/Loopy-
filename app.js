@@ -5,6 +5,28 @@
   const STATUS_KEY = "loopy_status_v2";
   const FRIENDS_KEY = "loopy_friends_v1";
   const BLOCKED_KEY = "loopy_blocked_v1";
+  const THEME_KEY = "loopy_theme_v1";
+
+  function loadThemePrefs() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(THEME_KEY) || "null");
+      if (parsed && parsed.mode && parsed.accent) return parsed;
+    } catch {}
+    return { mode: "system", accent: "emerald" };
+  }
+
+  function applyThemePrefs(prefs) {
+    const mode = prefs?.mode || "system";
+    const accent = prefs?.accent || "emerald";
+    document.body.classList.remove("theme-system", "theme-dark", "theme-light");
+    document.body.classList.add(`theme-${mode}`);
+    document.body.setAttribute("data-accent", accent);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    const colors = { emerald: "#00a884", ocean: "#0284c7", violet: "#8b5cf6", coral: "#f97316", rose: "#ec4899" };
+    if (metaTheme) metaTheme.setAttribute("content", colors[accent] || "#00a884");
+  }
+
+  applyThemePrefs(loadThemePrefs());
 
   // --- 1. ON-SCREEN CRASH & LAG MONITOR ---
   function getOrCreateDiagBanner() {
@@ -361,7 +383,7 @@
     const stickerDrawer = document.getElementById("sticker-drawer");
     const stickerGrid = document.getElementById("sticker-grid");
 
-    // Settings / Account / Lists refs
+    // Settings / Account / Lists / Chats refs
     const settingsScreen = document.getElementById("settings-screen");
     const settingsBackBtn = document.getElementById("settings-back-btn");
     const settingsAvatarImg = document.getElementById("settings-avatar-img");
@@ -389,8 +411,14 @@
     const listsRequestsList = document.getElementById("lists-requests-list");
     const listsFriendsList = document.getElementById("lists-friends-list");
 
+    const chatsSettingsScreen = document.getElementById("chats-settings-screen");
+    const chatsSettingsBackBtn = document.getElementById("chats-settings-back-btn");
+    const themeModeSelect = document.getElementById("theme-mode-select");
+    const accentSwatches = Array.from(document.querySelectorAll(".accent-swatch"));
+
     // --- STATE ---
     let profile = loadProfile();
+    let themePrefs = loadThemePrefs();
     let pendingAvatar = "";
     let pendingRoomPic = "";
     let pendingStatusPhoto = "";
@@ -428,6 +456,29 @@
     function isDmBeforeAcceptOn() {
       return profile?.allowDmBeforeAccept !== false;
     }
+
+    function syncThemeControls() {
+      if (themeModeSelect) themeModeSelect.value = themePrefs.mode || "system";
+      accentSwatches.forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.accent === themePrefs.accent);
+      });
+    }
+    syncThemeControls();
+
+    themeModeSelect?.addEventListener("change", () => {
+      themePrefs = { ...themePrefs, mode: themeModeSelect.value };
+      try { localStorage.setItem(THEME_KEY, JSON.stringify(themePrefs)); } catch {}
+      applyThemePrefs(themePrefs);
+    });
+
+    accentSwatches.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        themePrefs = { ...themePrefs, accent: btn.dataset.accent || "emerald" };
+        try { localStorage.setItem(THEME_KEY, JSON.stringify(themePrefs)); } catch {}
+        applyThemePrefs(themePrefs);
+        syncThemeControls();
+      });
+    });
 
     function genKey() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -551,6 +602,7 @@
       settingsScreen?.classList.remove("active");
       accountScreen?.classList.remove("active");
       listsScreen?.classList.remove("active");
+      chatsSettingsScreen?.classList.remove("active");
     }
 
     function openHome() {
@@ -673,15 +725,18 @@
     });
 
     openChatsSubBtn?.addEventListener("click", () => {
-      openHome();
-      document.querySelector('.nav-tab[data-tab="chats"]')?.click();
+      hideAllExtraScreens();
+      syncThemeControls();
+      chatsSettingsScreen?.classList.add("active");
     });
+    chatsSettingsBackBtn?.addEventListener("click", openSettings);
 
     downloadDataBtn?.addEventListener("click", () => {
       const payload = {
         exportedAt: new Date().toISOString(),
         version: "1.0.0",
         profile,
+        theme: themePrefs,
         friends: loadFriends(),
         blocked: loadBlocked(),
         rooms: getRoomsIndex().map((r) => loadRoom(r.code)),
