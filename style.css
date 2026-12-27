@@ -1,16 +1,132 @@
 :root {
-  --bg-dark: #070c10;
-  --bg-panel: rgba(17, 27, 34, 0.84);
-  --bg-header: rgba(22, 34, 44, 0.88);
-  --bg-input: rgba(38, 55, 68, 0.78);
-  --accent: #00e5a8;
-  --accent-dark: #009e74;
-  --bubble-me: linear-gradient(135deg, #007a5e 0%, #005544 100%);
-  --bubble-other: rgba(28, 41, 52, 0.92);
-  --text-main: #eef4f7;
-  --text-muted: #8fa3b0;
+  --bg-dark: #0b141a;
+  --bg-panel: #111b21;
+  --bg-header: #1f2c34;
+  --bg-input: #2a3942;
+  --accent: #00a884;
+  --accent-dark: #008069;
+  --accent-contrast: #061014;
+  --bubble-me: #005c4b;
+  --bubble-other: #202c33;
+  --text-main: #e9edef;
+  --text-muted: #8696a0;
   --danger: #ff4d5a;
-  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --nav-active-pill: rgba(0, 168, 132, 0.18);
+  --nav-active-color: #25d366;
+  --page-bg: #0b141a;
+}
+
+/* Light mode (used automatically when system is light, or forced via theme setting) */
+body.theme-light {
+  --bg-dark: #f0f2f5;
+  --bg-panel: #ffffff;
+  --bg-header: #ffffff;
+  --bg-input: #f0f2f5;
+  --accent: #008069;
+  --accent-dark: #005c4b;
+  --accent-contrast: #ffffff;
+  --bubble-me: #d9fdd3;
+  --bubble-other: #ffffff;
+  --text-main: #111b21;
+  --text-muted: #667781;
+  --danger: #d93848;
+  --glass-border: rgba(17, 27, 33, 0.1);
+  --nav-active-pill: rgba(0, 128, 105, 0.14);
+  --nav-active-color: #008069;
+  --page-bg: #efeae2;
+}
+
+@media (prefers-color-scheme: light) {
+  body.theme-system {
+    --bg-dark: #f0f2f5;
+    --bg-panel: #ffffff;
+    --bg-header: #ffffff;
+    --bg-input: #f0f2f5;
+    --accent: #008069;
+    --accent-dark: #005c4b;
+    --accent-contrast: #ffffff;
+    --bubble-me: #d9fdd3;
+    --bubble-other: #ffffff;
+    --text-main: #111b21;
+    --text-muted: #667781;
+    --danger: #d93848;
+    --glass-border: rgba(17, 27, 33, 0.1);
+    --nav-active-pill: rgba(0, 128, 105, 0.14);
+    --nav-active-color: #008069;
+    --page-bg: #efeae2;
+  }
+}
+
+/* Accent color presets */
+body[data-accent="emerald"] {
+  --accent: #00a884;
+  --accent-dark: #008069;
+  --bubble-me: #005c4b;
+  --nav-active-pill: rgba(37, 211, 102, 0.18);
+  --nav-active-color: #25d366;
+}
+body.theme-light[data-accent="emerald"] {
+  --accent: #008069;
+  --bubble-me: #d9fdd3;
+  --nav-active-pill: rgba(0, 128, 105, 0.14);
+  --nav-active-color: #008069;
+}
+
+body[data-accent="ocean"] {
+  --accent: #0284c7;
+  --accent-dark: #0369a1;
+  --bubble-me: #0c4a6e;
+  --nav-active-pill: rgba(56, 189, 248, 0.18);
+  --nav-active-color: #38bdf8;
+}
+body.theme-light[data-accent="ocean"] {
+  --accent: #0284c7;
+  --bubble-me: #dbeafe;
+  --nav-active-pill: rgba(2, 132, 199, 0.14);
+  --nav-active-color: #0284c7;
+}
+
+body[data-accent="violet"] {
+  --accent: #8b5cf6;
+  --accent-dark: #6d28d9;
+  --bubble-me: #4c1d95;
+  --nav-active-pill: rgba(167, 139, 250, 0.18);
+  --nav-active-color: #a78bfa;
+}
+body.theme-light[data-accent="violet"] {
+  --accent: #7c3aed;
+  --bubble-me: #ede9fe;
+  --nav-active-pill: rgba(124, 58, 237, 0.14);
+  --nav-active-color: #7c3aed;
+}
+
+body[data-accent="coral"] {
+  --accent: #f97316;
+  --accent-dark: #ea580c;
+  --bubble-me: #7c2d12;
+  --nav-active-pill: rgba(251, 146, 60, 0.18);
+  --nav-active-color: #fb923c;
+}
+body.theme-light[data-accent="coral"] {
+  --accent: #ea580c;
+  --bubble-me: #ffedd5;
+  --nav-active-pill: rgba(234, 88, 12, 0.14);
+  --nav-active-color: #ea580c;
+}
+
+body[data-accent="rose"] {
+  --accent: #ec4899;
+  --accent-dark: #db2777;
+  --bubble-me: #831843;
+  --nav-active-pill: rgba(244, 114, 182, 0.18);
+  --nav-active-color: #f472b6;
+}
+body.theme-light[data-accent="rose"] {
+  --accent: #db2777;
+  --bubble-me: #fce7f3;
+  --nav-active-pill: rgba(219, 39, 119, 0.14);
+  --nav-active-color: #db2777;
 }
 
 * {
@@ -21,15 +137,16 @@
 }
 
 body {
-  background: radial-gradient(circle at 15% 0%, #102530 0%, var(--bg-dark) 62%);
+  background: var(--bg-dark);
   color: var(--text-main);
   height: 100dvh;
   overflow: hidden;
+  transition: background 0.2s ease, color 0.2s ease;
 }
 
 .glass {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   border-color: var(--glass-border);
 }
 
@@ -60,11 +177,11 @@ body {
 .auth-card {
   background: var(--bg-panel);
   border: 1px solid var(--glass-border);
-  border-radius: 22px;
+  border-radius: 20px;
   padding: 24px 20px;
   width: 100%;
   max-width: 390px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.25);
 }
 
 .setup-top {
@@ -78,23 +195,22 @@ body {
 .logo-badge {
   width: 52px;
   height: 52px;
-  background: linear-gradient(135deg, var(--accent), #27c5ff);
-  color: #061014;
+  background: var(--accent);
+  color: var(--accent-contrast);
   font-weight: 900;
   font-size: 27px;
   border-radius: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 24px rgba(0, 229, 168, 0.25);
 }
 
 .avatar-picker-btn {
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  border: 1px dashed rgba(0, 229, 168, 0.55);
-  background: rgba(0, 229, 168, 0.08);
+  border: 1px dashed var(--accent);
+  background: var(--nav-active-pill);
   color: var(--accent);
   font-size: 11px;
   font-weight: 700;
@@ -136,10 +252,11 @@ body {
 }
 
 input[type="text"],
-input[type="password"] {
+input[type="password"],
+select.theme-select {
   width: 100%;
   background: var(--bg-input);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--glass-border);
   color: var(--text-main);
   padding: 11px 14px;
   border-radius: 12px;
@@ -148,7 +265,8 @@ input[type="password"] {
 }
 
 input[type="text"]:focus,
-input[type="password"]:focus {
+input[type="password"]:focus,
+select.theme-select:focus {
   border-color: var(--accent);
 }
 
@@ -160,7 +278,7 @@ input[type="password"]:focus {
 .check-btn {
   width: 44px;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--glass-border);
   background: var(--bg-input);
   color: var(--text-muted);
   font-size: 18px;
@@ -171,7 +289,7 @@ input[type="password"]:focus {
 
 .check-btn.accepted {
   background: var(--accent);
-  color: #061014;
+  color: var(--accent-contrast);
   border-color: var(--accent);
 }
 
@@ -184,9 +302,9 @@ input[type="password"]:focus {
 }
 
 .secondary-btn {
-  background: rgba(0, 229, 168, 0.12);
+  background: var(--nav-active-pill);
   color: var(--accent);
-  border: 1px solid rgba(0, 229, 168, 0.45);
+  border: 1px solid var(--accent);
   padding: 0 14px;
   border-radius: 12px;
   font-weight: 700;
@@ -201,8 +319,8 @@ input[type="password"]:focus {
 
 .primary-btn {
   width: 100%;
-  background: linear-gradient(135deg, var(--accent), #1ad1b5);
-  color: #061014;
+  background: var(--accent);
+  color: var(--accent-contrast);
   border: none;
   padding: 13px;
   border-radius: 12px;
@@ -250,8 +368,8 @@ input[type="password"]:focus {
 }
 
 .mini-avatar-fallback {
-  background: linear-gradient(135deg, var(--accent), #27c5ff);
-  color: #061014;
+  background: var(--accent);
+  color: var(--accent-contrast);
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -288,7 +406,7 @@ input[type="password"]:focus {
   top: 58px;
   right: 12px;
   width: 210px;
-  background: rgba(14, 23, 30, 0.98);
+  background: var(--bg-panel);
   border: 1px solid var(--glass-border);
   border-radius: 14px;
   padding: 6px;
@@ -296,7 +414,7 @@ input[type="password"]:focus {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
 }
 
 .menu-item {
@@ -314,14 +432,14 @@ input[type="password"]:focus {
 }
 
 .menu-item:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-input);
 }
 
 .menu-item.danger {
   color: var(--danger);
 }
 
-/* --- TWO-STEP SEARCH (OCULON -> ROOMS/CHATS) --- */
+/* --- TWO-STEP SEARCH --- */
 .search-wrap {
   padding: 10px 14px 6px;
   flex-shrink: 0;
@@ -346,15 +464,15 @@ input[type="password"]:focus {
   height: 18px;
   border-radius: 50%;
   border: 3px solid transparent;
-  background: linear-gradient(#1b2a34, #1b2a34) padding-box,
-              linear-gradient(135deg, #00e5a8, #38bdf8, #a855f7) border-box;
+  background: linear-gradient(var(--bg-input), var(--bg-input)) padding-box,
+              linear-gradient(135deg, var(--accent), #38bdf8, #a855f7) border-box;
   flex-shrink: 0;
 }
 
 .oculon-toast {
   margin-top: 6px;
   font-size: 12px;
-  color: #ffd166;
+  color: #f59e0b;
   padding: 4px 10px;
 }
 
@@ -393,21 +511,21 @@ input[type="password"]:focus {
   gap: 12px;
   padding: 10px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid transparent;
+  background: var(--bg-panel);
+  border: 1px solid var(--glass-border);
   cursor: pointer;
 }
 
 .inbox-row:hover {
-  border-color: var(--glass-border);
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-input);
 }
 
 .row-avatar {
   width: 46px;
   height: 46px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-dark), #124e66);
+  background: var(--accent-dark);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -502,7 +620,7 @@ input[type="password"]:focus {
 .nav-tab {
   background: transparent;
   border: none;
-  color: #eef4f7;
+  color: var(--text-main);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -529,16 +647,12 @@ input[type="password"]:focus {
 }
 
 .nav-tab.active {
-  color: #8cc5ff;
+  color: var(--nav-active-color);
 }
 
 .nav-tab.active .nav-pill-wrap {
-  background: rgba(140, 197, 255, 0.16);
-  color: #8cc5ff;
-}
-
-.nav-icon {
-  font-size: 19px;
+  background: var(--nav-active-pill);
+  color: var(--nav-active-color);
 }
 
 .nav-label {
@@ -550,7 +664,7 @@ input[type="password"]:focus {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.55);
   z-index: 60;
   display: flex;
   align-items: center;
@@ -561,7 +675,7 @@ input[type="password"]:focus {
 .modal-card {
   width: 100%;
   max-width: 370px;
-  background: rgba(15, 24, 32, 0.98);
+  background: var(--bg-panel);
   border: 1px solid var(--glass-border);
   border-radius: 18px;
   padding: 16px;
@@ -629,7 +743,8 @@ input[type="password"]:focus {
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent-dark), #124e66);
+  background: var(--accent-dark);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -677,7 +792,7 @@ input[type="password"]:focus {
 }
 
 .count-pill {
-  background: rgba(0, 229, 168, 0.14);
+  background: var(--nav-active-pill);
   color: var(--accent);
 }
 
@@ -689,7 +804,7 @@ input[type="password"]:focus {
 
 .watch-pill.active {
   background: var(--accent);
-  color: #061014;
+  color: var(--accent-contrast);
   border-color: var(--accent);
 }
 
@@ -704,8 +819,8 @@ input[type="password"]:focus {
   align-items: center;
   gap: 8px;
   padding: 7px 12px;
-  background: rgba(0, 229, 168, 0.1);
-  border-bottom: 1px solid rgba(0, 229, 168, 0.25);
+  background: var(--nav-active-pill);
+  border-bottom: 1px solid var(--glass-border);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -741,12 +856,12 @@ input[type="password"]:focus {
   width: min(310px, calc(100vw - 20px));
   max-height: 70dvh;
   overflow-y: auto;
-  background: rgba(14, 23, 30, 0.97);
+  background: var(--bg-panel);
   border: 1px solid var(--glass-border);
   border-radius: 16px;
   padding: 12px;
   z-index: 35;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
 }
 
 .drawer-head {
@@ -805,7 +920,7 @@ input[type="password"]:focus {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 6px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-input);
   padding: 8px 10px;
   border-radius: 10px;
   font-size: 12px;
@@ -814,7 +929,7 @@ input[type="password"]:focus {
 .mini-pill-btn {
   border-radius: 999px;
   border: 1px solid var(--glass-border);
-  background: rgba(0, 229, 168, 0.14);
+  background: var(--nav-active-pill);
   color: var(--accent);
   font-size: 10px;
   font-weight: 800;
@@ -834,9 +949,9 @@ input[type="password"]:focus {
   border-radius: 999px;
 }
 
-.sync-tag.synced { background: rgba(0, 229, 168, 0.18); color: var(--accent); }
-.sync-tag.ready { background: rgba(74, 222, 128, 0.18); color: #4ade80; }
-.sync-tag.waiting { background: rgba(255, 209, 102, 0.16); color: #ffd166; }
+.sync-tag.synced { background: var(--nav-active-pill); color: var(--accent); }
+.sync-tag.ready { background: rgba(74, 222, 128, 0.18); color: #16a34a; }
+.sync-tag.waiting { background: rgba(255, 209, 102, 0.22); color: #d97706; }
 
 /* --- VIDEO DOCK --- */
 .watch-dock {
@@ -903,7 +1018,7 @@ input[type="password"]:focus {
 
 .mini-btn {
   background: var(--accent);
-  color: #061014;
+  color: var(--accent-contrast);
   border: none;
   padding: 8px 12px;
   border-radius: 9px;
@@ -914,7 +1029,7 @@ input[type="password"]:focus {
 
 .sync-btn {
   background: rgba(56, 189, 248, 0.16);
-  color: #7dd3fc;
+  color: #0284c7;
   border: 1px solid rgba(56, 189, 248, 0.4);
   padding: 7px 9px;
   border-radius: 9px;
@@ -924,9 +1039,9 @@ input[type="password"]:focus {
 }
 
 .ready-btn {
-  background: rgba(255, 209, 102, 0.14);
-  color: #ffd166;
-  border: 1px solid rgba(255, 209, 102, 0.35);
+  background: rgba(255, 209, 102, 0.16);
+  color: #d97706;
+  border: 1px solid rgba(255, 209, 102, 0.4);
   padding: 7px 9px;
   border-radius: 9px;
   font-size: 11px;
@@ -935,12 +1050,12 @@ input[type="password"]:focus {
 }
 
 .ready-btn.is-ready {
-  background: rgba(74, 222, 128, 0.18);
-  color: #4ade80;
+  background: rgba(74, 222, 128, 0.2);
+  color: #16a34a;
   border-color: rgba(74, 222, 128, 0.5);
 }
 
-/* --- CHAT FEED --- */
+/* --- CHAT FEED (WHATSAPP STYLE) --- */
 .chat-feed {
   flex: 1;
   min-height: 0;
@@ -948,12 +1063,13 @@ input[type="password"]:focus {
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 8px;
+  background: var(--page-bg);
 }
 
 .system-pill {
   align-self: center;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bg-panel);
   border: 1px solid var(--glass-border);
   color: var(--text-muted);
   font-size: 12px;
@@ -965,25 +1081,25 @@ input[type="password"]:focus {
 
 .msg-bubble {
   max-width: 82%;
-  padding: 9px 12px;
-  border-radius: 16px;
+  padding: 8px 12px;
+  border-radius: 12px;
   font-size: 14px;
   line-height: 1.38;
   word-wrap: break-word;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
 }
 
 .msg-bubble.me {
   align-self: flex-end;
   background: var(--bubble-me);
-  border-bottom-right-radius: 4px;
+  border-top-right-radius: 4px;
 }
 
 .msg-bubble.other {
   align-self: flex-start;
   background: var(--bubble-other);
   border: 1px solid var(--glass-border);
-  border-bottom-left-radius: 4px;
+  border-top-left-radius: 4px;
 }
 
 .msg-bubble.sticker-bubble {
@@ -993,7 +1109,6 @@ input[type="password"]:focus {
   padding: 4px;
 }
 
-/* TIKTOK-STYLE RICH ROOM INVITE CARD */
 .invite-card {
   display: flex;
   flex-direction: column;
@@ -1011,7 +1126,8 @@ input[type="password"]:focus {
   width: 44px;
   height: 44px;
   border-radius: 12px;
-  background: linear-gradient(135deg, var(--accent-dark), #124e66);
+  background: var(--accent-dark);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1029,7 +1145,7 @@ input[type="password"]:focus {
 .invite-join-btn {
   width: 100%;
   background: var(--accent);
-  color: #061014;
+  color: var(--accent-contrast);
   border: none;
   padding: 8px;
   border-radius: 10px;
@@ -1039,7 +1155,7 @@ input[type="password"]:focus {
 }
 
 .invite-join-btn.expired {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--bg-input);
   color: var(--text-muted);
   cursor: not-allowed;
 }
@@ -1051,9 +1167,9 @@ input[type="password"]:focus {
 }
 
 .msg-act-btn {
-  background: rgba(7, 12, 16, 0.45);
+  background: rgba(0, 0, 0, 0.14);
   color: var(--text-muted);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--glass-border);
   border-radius: 999px;
   padding: 2px 7px;
   font-size: 10px;
@@ -1080,6 +1196,7 @@ input[type="password"]:focus {
 .msg-sender {
   font-size: 11px;
   font-weight: 700;
+  color: var(--accent);
 }
 
 .role-badge {
@@ -1088,7 +1205,7 @@ input[type="password"]:focus {
   text-transform: uppercase;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(0, 229, 168, 0.18);
+  background: var(--nav-active-pill);
   color: var(--accent);
 }
 
@@ -1096,13 +1213,13 @@ input[type="password"]:focus {
   display: block;
   text-align: right;
   font-size: 10px;
-  color: rgba(238, 244, 247, 0.6);
+  color: var(--text-muted);
   margin-top: 3px;
 }
 
 /* --- STICKER STUDIO --- */
 .sticker-drawer {
-  background: rgba(15, 24, 32, 0.96);
+  background: var(--bg-panel);
   border-top: 1px solid var(--glass-border);
   padding: 10px 12px;
   flex-shrink: 0;
@@ -1115,9 +1232,9 @@ input[type="password"]:focus {
 }
 
 .add-sticker-btn {
-  background: rgba(0, 229, 168, 0.16);
+  background: var(--nav-active-pill);
   color: var(--accent);
-  border: 1px solid rgba(0, 229, 168, 0.4);
+  border: 1px solid var(--accent);
   padding: 4px 10px;
   border-radius: 999px;
   font-size: 11px;
@@ -1126,7 +1243,7 @@ input[type="password"]:focus {
 }
 
 .sticker-creator {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-input);
   border: 1px solid var(--glass-border);
   border-radius: 14px;
   padding: 10px;
@@ -1143,8 +1260,8 @@ input[type="password"]:focus {
   width: 88px;
   height: 88px;
   border-radius: 14px;
-  background: #091116;
-  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: var(--bg-panel);
+  border: 1px dashed var(--glass-border);
   flex-shrink: 0;
 }
 
@@ -1181,7 +1298,7 @@ input[type="password"]:focus {
   border-radius: 12px;
   overflow: hidden;
   border: 1px solid var(--glass-border);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--bg-input);
   cursor: pointer;
   padding: 0;
 }
@@ -1220,9 +1337,9 @@ input[type="password"]:focus {
   position: absolute;
   bottom: 6px;
   right: 6px;
-  background: rgba(7, 12, 16, 0.85);
+  background: var(--bg-panel);
   color: var(--accent);
-  border: 1px solid rgba(0, 229, 168, 0.45);
+  border: 1px solid var(--accent);
   border-radius: 999px;
   padding: 3px 8px;
   font-size: 10px;
@@ -1231,8 +1348,8 @@ input[type="password"]:focus {
 }
 
 .sticker-save-pill.saved {
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.5);
+  color: #16a34a;
+  border-color: #16a34a;
 }
 
 .typing-indicator {
@@ -1278,7 +1395,7 @@ input[type="password"]:focus {
   height: 42px;
   border-radius: 50%;
   background: var(--accent);
-  color: #061014;
+  color: var(--accent-contrast);
   border: none;
   font-size: 17px;
   font-weight: 800;
@@ -1286,7 +1403,7 @@ input[type="password"]:focus {
   flex-shrink: 0;
 }
 
-/* --- SETTINGS & ACCOUNT SCREENS --- */
+/* --- SETTINGS & ACCOUNT SCREENS (WHATSAPP STYLE) --- */
 .settings-header {
   display: flex;
   align-items: center;
@@ -1322,8 +1439,8 @@ input[type="password"]:focus {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  border: 2px solid rgba(140, 197, 255, 0.45);
-  background: linear-gradient(135deg, var(--accent-dark), #124e66);
+  border: 2px solid var(--accent);
+  background: var(--accent-dark);
   color: #fff;
   font-size: 36px;
   font-weight: 800;
@@ -1366,7 +1483,7 @@ input[type="password"]:focus {
 }
 
 .settings-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-panel);
   border-color: var(--glass-border);
 }
 
@@ -1406,15 +1523,35 @@ input[type="password"]:focus {
 .settings-card-title {
   font-size: 12px;
   font-weight: 800;
-  color: #8cc5ff;
+  color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.4px;
 }
 
+.accent-swatches {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.accent-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.accent-swatch.active {
+  border-color: var(--text-main);
+  transform: scale(1.1);
+}
+
 .dm-limit-banner {
-  background: rgba(140, 197, 255, 0.12);
-  border-bottom: 1px solid rgba(140, 197, 255, 0.25);
-  color: #cfe6ff;
+  background: var(--nav-active-pill);
+  border-bottom: 1px solid var(--glass-border);
+  color: var(--text-main);
   font-size: 12px;
   padding: 8px 12px;
   display: flex;
@@ -1425,9 +1562,9 @@ input[type="password"]:focus {
 }
 
 .dm-limit-banner.locked {
-  background: rgba(255, 77, 90, 0.12);
-  border-bottom-color: rgba(255, 77, 90, 0.3);
-  color: #ffb3b8;
+  background: rgba(255, 77, 90, 0.14);
+  border-bottom-color: rgba(255, 77, 90, 0.35);
+  color: var(--danger);
 }
 
 .people-search-results {
