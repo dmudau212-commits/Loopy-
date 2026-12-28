@@ -1,5 +1,5 @@
-const CACHE_NAME = "loopy-v1.4.0";
-const ASSETS = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json"];
+const CACHE_NAME = "loopy-v1.5.0";
+const ASSETS = ["./", "./index.html", "./style.css?v=1.5.0", "./app.js?v=1.5.0", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
