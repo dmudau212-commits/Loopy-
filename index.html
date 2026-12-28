@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.4.0" />
+  <link rel="stylesheet" href="style.css?v=1.5.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
 <body class="theme-system" data-accent="emerald">
 
-  <!-- SCREEN 1: 3-OPTION SETUP -->
+  <!-- SCREEN 1: SETUP -->
   <div id="setup-screen" class="screen active">
     <div class="auth-card glass">
       <div class="setup-top">
@@ -77,7 +77,7 @@
     <div class="search-wrap">
       <button type="button" id="oculon-bar" class="search-pill">
         <span class="oculon-ring"></span>
-        <span>Ask Oculon</span>
+        <span>Search or ask Loopy AI</span>
       </button>
       <div id="oculon-toast" class="oculon-toast hidden">Oculon not available yet</div>
       <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Search for rooms/chats" autocomplete="off" />
@@ -95,8 +95,8 @@
 
       <div id="story-mine-card" class="story-mine-card">
         <div class="story-mine-meta">
-          <strong id="story-mine-title">My Story</strong>
-          <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker story</span>
+          <strong id="story-mine-title">My Status</strong>
+          <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker status</span>
         </div>
         <div class="story-mine-actions">
           <button type="button" id="story-mine-viewers-btn" class="secondary-btn small hidden">Viewers</button>
@@ -105,8 +105,8 @@
       </div>
 
       <div class="story-section-head">
-        <span>Recent Updates</span>
-        <button type="button" id="open-story-creator-btn" class="add-sticker-btn">+ Create Story</button>
+        <span>Recent Statuses</span>
+        <button type="button" id="open-story-creator-btn" class="add-sticker-btn">+ Create Status</button>
       </div>
       <div id="status-list" class="inbox-list"></div>
     </section>
@@ -135,7 +135,7 @@
     </nav>
   </div>
 
-  <!-- SCREEN 3: ROOM / GC + SPLIT-SCREEN PLAYER -->
+  <!-- SCREEN 3: ROOM + WATCH DOCK -->
   <div id="app-screen" class="screen">
     <header class="gc-header glass">
       <div class="gc-info">
@@ -273,14 +273,14 @@
 
       <div class="settings-card">
         <div class="settings-card-title">Appearance</div>
-        <label class="input-group" style="margin-bottom:0;">
+        <div class="input-group" style="margin-bottom:0;">
           <label for="theme-mode-select">Theme Mode</label>
           <select id="theme-mode-select" class="theme-select">
             <option value="system">System Default</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
-        </label>
+        </div>
         <div class="accent-swatches">
           <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;"></button>
           <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;"></button>
@@ -333,12 +333,12 @@
     </div>
   </div>
 
-  <!-- STORY CREATOR MODAL -->
+  <!-- STATUS CREATOR MODAL -->
   <div id="story-creator-modal" class="modal-backdrop hidden">
     <div class="story-modal-card">
-      <div class="drawer-head"><span>Create Story (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
+      <div class="drawer-head"><span>Create Status (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
       <div id="story-stage" class="story-stage">
-        <img id="story-stage-img" class="story-bg-img hidden" alt="Story" />
+        <img id="story-stage-img" class="story-bg-img hidden" alt="Status" />
         <div id="story-stage-caption" class="story-caption-overlay"></div>
         <div id="story-stage-stickers"></div>
       </div>
@@ -353,16 +353,16 @@
       </div>
       <input type="text" id="story-caption-input" placeholder="Add caption..." maxlength="90" />
       <div id="story-sticker-tray" class="story-sticker-tray"></div>
-      <button type="button" id="publish-story-btn" class="primary-btn">Post Story</button>
+      <button type="button" id="publish-story-btn" class="primary-btn">Post Status</button>
     </div>
   </div>
 
-  <!-- FULL-SCREEN STORY VIEWER -->
+  <!-- INSTAGRAM-STYLE FULL-SCREEN STATUS VIEWER -->
   <div id="story-viewer" class="story-viewer hidden">
     <div id="story-progress-row" class="story-progress-row"></div>
     <div class="story-viewer-head">
       <div class="story-viewer-user">
-        <img id="story-viewer-avatar" class="mini-avatar" alt="Author" />
+        <img id="story-viewer-avatar" class="mini-avatar hidden" alt="Author" />
         <div>
           <div id="story-viewer-author" style="font-weight:800;font-size:14px;"></div>
           <div id="story-viewer-time" class="status-text"></div>
@@ -383,24 +383,26 @@
         <button type="button" class="story-react-btn" data-emoji="🔥">🔥</button>
         <button type="button" class="story-react-btn" data-emoji="😂">😂</button>
         <button type="button" class="story-react-btn" data-emoji="❤️">❤️</button>
-        <button type="button" class="story-react-btn" data-emoji="👀">👀</button>
+        <button type="button" class="story-react-btn" data-emoji="😮">😮</button>
+        <button type="button" class="story-react-btn" data-emoji="👏">👏</button>
+        <button type="button" class="story-react-btn" data-emoji="🙌">🙌</button>
       </div>
       <div class="story-reply-row">
-        <input type="text" id="story-reply-input" placeholder="Reply to story..." />
-        <button type="button" id="story-reply-send" class="mini-btn">Send</button>
+        <input type="text" id="story-reply-input" placeholder="Send message..." />
+        <button type="button" id="story-reply-send" class="send-btn" aria-label="Send">➤</button>
       </div>
     </div>
   </div>
 
   <div id="story-viewers-sheet" class="story-viewers-sheet hidden">
-    <div class="drawer-head"><span>Story Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
+    <div class="drawer-head"><span>Status Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
     <div id="story-viewers-list" class="members-list"></div>
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.4.0"></script>
+  <script src="app.js?v=1.5.0"></script>
   <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.5.0").catch(() => {});
   </script>
 </body>
 </html>
