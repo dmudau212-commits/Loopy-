@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.6.0" />
+  <link rel="stylesheet" href="style.css?v=1.7.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -51,7 +51,7 @@
 
   <!-- SCREEN 2: HOME INBOX -->
   <div id="home-screen" class="screen">
-    <header class="inbox-header insta-inbox-header glass">
+    <header id="home-main-header" class="inbox-header insta-inbox-header glass">
       <div class="inbox-brand">
         <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
         <div id="home-user-initial" class="mini-avatar-fallback">L</div>
@@ -60,6 +60,14 @@
       <div class="inbox-header-actions">
         <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room">+</button>
         <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu">⋮</button>
+      </div>
+    </header>
+
+    <header id="updates-header" class="wa-updates-header hidden">
+      <h1>Updates</h1>
+      <div class="wa-updates-actions">
+        <button type="button" id="updates-search-btn" class="wa-icon-btn" title="Search updates" aria-label="Search updates">🔍</button>
+        <button type="button" id="updates-menu-btn" class="wa-icon-btn" title="Updates menu" aria-label="Updates menu">⋮</button>
       </div>
     </header>
 
@@ -74,7 +82,7 @@
       <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Switch Account</button>
     </aside>
 
-    <div class="search-wrap">
+    <div id="home-search-wrap" class="search-wrap">
       <button type="button" id="oculon-bar" class="search-pill">
         <span class="oculon-ring"></span>
         <span>Search or ask Loopy AI</span>
@@ -91,27 +99,52 @@
       <div id="chats-list" class="inbox-list"></div>
     </section>
 
-    <section id="tab-status" class="tab-panel">
-      <div class="stories-tray-wrap">
-        <div id="stories-tray" class="stories-tray"></div>
+    <section id="tab-status" class="tab-panel wa-status-panel">
+      <div class="wa-status-scroll">
+        <div class="wa-section-row">
+          <h2>Status</h2>
+          <span class="wa-lock-pill" title="Private statuses">🔒</span>
+        </div>
+
+        <button type="button" id="wa-add-status-row" class="wa-add-status-row">
+          <div class="wa-add-avatar-wrap">
+            <img id="wa-status-avatar" class="hidden" alt="Your status" />
+            <span id="wa-status-initial">L</span>
+            <span class="wa-plus-badge">+</span>
+          </div>
+          <div class="wa-add-status-copy">
+            <strong id="story-mine-title">Add status</strong>
+            <span id="story-mine-sub">Share a thought</span>
+          </div>
+          <span id="story-mine-viewers-btn" class="mini-pill-btn hidden" role="button" tabindex="0">Viewers</span>
+        </button>
+
+        <div class="stories-tray-wrap hidden">
+          <div id="stories-tray" class="stories-tray"></div>
+        </div>
+
+        <div id="story-mine-card" class="story-mine-card hidden">
+          <div class="story-mine-meta">
+            <strong>My Status</strong>
+            <span class="status-text">24h status</span>
+          </div>
+          <div class="story-mine-actions">
+            <button type="button" id="story-mine-add-btn" class="primary-btn small">+ Add</button>
+          </div>
+        </div>
+
+        <div id="status-list" class="inbox-list wa-status-list"></div>
+
+        <div class="wa-channels-block">
+          <h3>Channels</h3>
+          <p>Stay updated on topics that matter to you. The channels you follow will appear here.</p>
+        </div>
       </div>
 
-      <div id="story-mine-card" class="story-mine-card">
-        <div class="story-mine-meta">
-          <strong id="story-mine-title">My Status</strong>
-          <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker status</span>
-        </div>
-        <div class="story-mine-actions">
-          <button type="button" id="story-mine-viewers-btn" class="secondary-btn small hidden">Viewers</button>
-          <button type="button" id="story-mine-add-btn" class="primary-btn small">+ Add</button>
-        </div>
+      <div class="wa-fab-stack">
+        <button type="button" id="wa-fab-text" class="wa-fab-secondary" title="Text status" aria-label="Text status">✎</button>
+        <button type="button" id="open-story-creator-btn" class="wa-fab-primary" title="Add status" aria-label="Add status">📷+</button>
       </div>
-
-      <div class="story-section-head">
-        <span>Recent Statuses</span>
-        <button type="button" id="open-story-creator-btn" class="add-sticker-btn">+ Create Status</button>
-      </div>
-      <div id="status-list" class="inbox-list"></div>
     </section>
 
     <section id="tab-rooms" class="tab-panel">
@@ -144,6 +177,55 @@
         <span class="nav-label">Rooms</span>
       </button>
     </nav>
+  </div>
+
+  <!-- WHATSAPP-STYLE ADD STATUS SHEET -->
+  <div id="wa-add-status-sheet" class="wa-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Add status">
+    <div class="wa-sheet-card">
+      <div class="wa-sheet-grabber"></div>
+      <div class="wa-sheet-head">
+        <button type="button" id="wa-sheet-close" class="wa-sheet-close" aria-label="Close">✕</button>
+        <h2>Add status</h2>
+        <span style="width:32px;"></span>
+      </div>
+
+      <div class="wa-sheet-tools">
+        <button type="button" id="wa-tool-text" class="wa-tool-btn">
+          <span class="wa-tool-circle">✎</span>
+          <span>Text</span>
+        </button>
+        <button type="button" id="wa-tool-music" class="wa-tool-btn">
+          <span class="wa-tool-circle">♪</span>
+          <span>Music</span>
+        </button>
+        <button type="button" id="wa-tool-layout" class="wa-tool-btn">
+          <span class="wa-tool-circle">⊞</span>
+          <span>Layout</span>
+        </button>
+        <button type="button" id="wa-tool-voice" class="wa-tool-btn">
+          <span class="wa-tool-circle">🎤</span>
+          <span>Voice</span>
+        </button>
+      </div>
+
+      <div class="wa-recents-bar">
+        <button type="button" id="wa-recents-btn" class="wa-recents-btn">Recents ▾</button>
+        <button type="button" id="wa-open-full-studio" class="add-sticker-btn">Sticker Studio</button>
+      </div>
+
+      <div id="wa-recents-grid" class="wa-recents-grid">
+        <label class="wa-camera-tile">
+          <span class="wa-camera-icon">📷</span>
+          <span>Camera</span>
+          <input type="file" id="wa-sheet-camera-input" accept="image/*" capture="environment" hidden />
+        </label>
+        <label class="wa-camera-tile wa-gallery-tile">
+          <span class="wa-camera-icon">🖼️</span>
+          <span>Gallery</span>
+          <input type="file" id="wa-sheet-gallery-input" accept="image/*" hidden />
+        </label>
+      </div>
+    </div>
   </div>
 
   <!-- SCREEN 3: ROOM + WATCH DOCK -->
@@ -411,9 +493,9 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.6.0"></script>
+  <script src="app.js?v=1.7.0"></script>
   <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.6.0").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.7.0").catch(() => {});
   </script>
 </body>
 </html>
