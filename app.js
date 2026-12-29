@@ -270,6 +270,7 @@
     // Home
     const homeUserAvatar = document.getElementById("home-user-avatar");
     const homeUserInitial = document.getElementById("home-user-initial");
+    const homeUsernameTitle = document.getElementById("home-username-title");
     const homeMenuBtn = document.getElementById("home-menu-btn");
     const homeMenuDrawer = document.getElementById("home-menu-drawer");
     const menuAccountBtn = document.getElementById("menu-account-btn");
@@ -281,6 +282,7 @@
     const oculonToast = document.getElementById("oculon-toast");
     const realSearchInput = document.getElementById("real-search-input");
     const peopleSearchResults = document.getElementById("people-search-results");
+    const inboxQuickStrip = document.getElementById("inbox-quick-strip");
     const chatsList = document.getElementById("chats-list");
     const roomsList = document.getElementById("rooms-list");
     const statusList = document.getElementById("status-list");
@@ -288,7 +290,7 @@
     const joinRoomBtn = document.getElementById("join-room-btn");
     const newRoomQuickBtn = document.getElementById("new-room-quick-btn");
 
-    // Statuses
+    // Statuses (left as-is)
     const storiesTray = document.getElementById("stories-tray");
     const storyMineTitle = document.getElementById("story-mine-title");
     const storyMineSub = document.getElementById("story-mine-sub");
@@ -549,6 +551,7 @@
 
     function renderHomeAvatar() {
       if (!profile) return;
+      if (homeUsernameTitle) homeUsernameTitle.textContent = profile.name || "Loopy";
       if (profile.avatar) {
         homeUserAvatar.src = profile.avatar; homeUserAvatar.classList.remove("hidden"); homeUserInitial.classList.add("hidden");
       } else {
@@ -559,6 +562,7 @@
     function openHome() {
       showScreen(homeScreen);
       renderHomeAvatar();
+      renderInboxQuickStrip();
       renderInbox();
       renderStories();
     }
@@ -653,9 +657,31 @@
         document.querySelectorAll(".nav-tab").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
-        document.getElementById(`tab-${btn.dataset.tab}`)?.classList.add("active");
+        const tabName = btn.dataset.tab;
+        document.getElementById(`tab-${tabName}`)?.classList.add("active");
+        inboxQuickStrip?.classList.toggle("hidden", tabName !== "chats");
       });
     });
+
+    // IG-style quick strip above Chats
+    function renderInboxQuickStrip() {
+      if (!inboxQuickStrip) return;
+      inboxQuickStrip.innerHTML = "";
+      const rooms = getRoomsIndex().slice(0, 8);
+      const addTile = document.createElement("button");
+      addTile.type = "button"; addTile.className = "inbox-quick-item";
+      addTile.innerHTML = `<div class="inbox-quick-avatar">+</div><span class="inbox-quick-label">New room</span>`;
+      addTile.addEventListener("click", () => createRoomModal?.classList.remove("hidden"));
+      inboxQuickStrip.appendChild(addTile);
+
+      for (const r of rooms) {
+        const tile = document.createElement("button");
+        tile.type = "button"; tile.className = "inbox-quick-item";
+        tile.innerHTML = `<div class="inbox-quick-avatar">${r.avatar ? `<img src="${r.avatar}" />` : escapeHtml((r.name || "R").charAt(0).toUpperCase())}</div><span class="inbox-quick-label">${escapeHtml(r.name || r.code)}</span>`;
+        tile.addEventListener("click", () => enterRoom(r.code));
+        inboxQuickStrip.appendChild(tile);
+      }
+    }
 
     // Inbox
     function renderInboxRow(r) {
@@ -684,7 +710,7 @@
       });
     }
 
-    // Statuses (24h TTL)
+    // Statuses (24h TTL - left as-is)
     function loadStories() {
       const now = Date.now();
       const list = loadJSON(STATUS_KEY, []).filter((s) => !s.expiresAt || s.expiresAt > now);
