@@ -268,6 +268,11 @@
     const finishSetupBtn = document.getElementById("finish-setup-btn");
 
     // Home
+    const homeMainHeader = document.getElementById("home-main-header");
+    const updatesHeader = document.getElementById("updates-header");
+    const homeSearchWrap = document.getElementById("home-search-wrap");
+    const updatesSearchBtn = document.getElementById("updates-search-btn");
+    const updatesMenuBtn = document.getElementById("updates-menu-btn");
     const homeUserAvatar = document.getElementById("home-user-avatar");
     const homeUserInitial = document.getElementById("home-user-initial");
     const homeUsernameTitle = document.getElementById("home-username-title");
@@ -290,7 +295,21 @@
     const joinRoomBtn = document.getElementById("join-room-btn");
     const newRoomQuickBtn = document.getElementById("new-room-quick-btn");
 
-    // Statuses (left as-is)
+    // Statuses & WhatsApp Add Status Sheet
+    const waAddStatusRow = document.getElementById("wa-add-status-row");
+    const waStatusAvatar = document.getElementById("wa-status-avatar");
+    const waStatusInitial = document.getElementById("wa-status-initial");
+    const waFabText = document.getElementById("wa-fab-text");
+    const waAddStatusSheet = document.getElementById("wa-add-status-sheet");
+    const waSheetClose = document.getElementById("wa-sheet-close");
+    const waToolText = document.getElementById("wa-tool-text");
+    const waToolMusic = document.getElementById("wa-tool-music");
+    const waToolLayout = document.getElementById("wa-tool-layout");
+    const waToolVoice = document.getElementById("wa-tool-voice");
+    const waOpenFullStudio = document.getElementById("wa-open-full-studio");
+    const waRecentsGrid = document.getElementById("wa-recents-grid");
+    const waSheetCameraInput = document.getElementById("wa-sheet-camera-input");
+    const waSheetGalleryInput = document.getElementById("wa-sheet-gallery-input");
     const storiesTray = document.getElementById("stories-tray");
     const storyMineTitle = document.getElementById("story-mine-title");
     const storyMineSub = document.getElementById("story-mine-sub");
@@ -552,10 +571,15 @@
     function renderHomeAvatar() {
       if (!profile) return;
       if (homeUsernameTitle) homeUsernameTitle.textContent = profile.name || "Loopy";
+      const initial = (profile.name || "L").charAt(0).toUpperCase();
       if (profile.avatar) {
         homeUserAvatar.src = profile.avatar; homeUserAvatar.classList.remove("hidden"); homeUserInitial.classList.add("hidden");
+        if (waStatusAvatar) { waStatusAvatar.src = profile.avatar; waStatusAvatar.classList.remove("hidden"); }
+        waStatusInitial?.classList.add("hidden");
       } else {
-        homeUserAvatar.classList.add("hidden"); homeUserInitial.textContent = (profile.name || "L").charAt(0).toUpperCase(); homeUserInitial.classList.remove("hidden");
+        homeUserAvatar.classList.add("hidden"); homeUserInitial.textContent = initial; homeUserInitial.classList.remove("hidden");
+        waStatusAvatar?.classList.add("hidden");
+        if (waStatusInitial) { waStatusInitial.textContent = initial; waStatusInitial.classList.remove("hidden"); }
       }
     }
 
@@ -571,6 +595,11 @@
 
     // Home Menu & Settings
     homeMenuBtn?.addEventListener("click", () => homeMenuDrawer?.classList.toggle("hidden"));
+    updatesMenuBtn?.addEventListener("click", () => homeMenuDrawer?.classList.toggle("hidden"));
+    updatesSearchBtn?.addEventListener("click", () => {
+      homeSearchWrap?.classList.remove("hidden");
+      oculonBar?.click();
+    });
     homeAvatarInput?.addEventListener("change", async (e) => {
       const url = await compressImageFile(e.target.files?.[0]);
       if (!url || !profile) return;
@@ -658,7 +687,11 @@
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
         const tabName = btn.dataset.tab;
+        const isStatus = tabName === "status";
         document.getElementById(`tab-${tabName}`)?.classList.add("active");
+        homeMainHeader?.classList.toggle("hidden", isStatus);
+        updatesHeader?.classList.toggle("hidden", !isStatus);
+        homeSearchWrap?.classList.toggle("hidden", isStatus);
         inboxQuickStrip?.classList.toggle("hidden", tabName !== "chats");
       });
     });
@@ -710,7 +743,7 @@
       });
     }
 
-    // Statuses (24h TTL - left as-is)
+    // Statuses (24h TTL) & WhatsApp Add Status Sheet
     function loadStories() {
       const now = Date.now();
       const list = loadJSON(STATUS_KEY, []).filter((s) => !s.expiresAt || s.expiresAt > now);
@@ -721,8 +754,8 @@
       const all = loadStories();
       const me = profile?.name || "You";
       const mine = all.filter((s) => s.author === me);
-      if (storyMineTitle) storyMineTitle.textContent = mine.length ? `My Status (${mine.length})` : "My Status";
-      if (storyMineSub) storyMineSub.textContent = mine.length ? "Active for 24h" : "Share a 24h photo or sticker status";
+      if (storyMineTitle) storyMineTitle.textContent = mine.length ? `My Status (${mine.length})` : "Add status";
+      if (storyMineSub) storyMineSub.textContent = mine.length ? "Active for 24h" : "Share a thought";
       storyMineViewersBtn?.classList.toggle("hidden", mine.length === 0);
 
       if (storiesTray) {
@@ -730,7 +763,7 @@
         const addBtn = document.createElement("button");
         addBtn.type = "button"; addBtn.className = "story-item";
         addBtn.innerHTML = `<div class="story-ring"><div class="story-avatar">${profile?.avatar ? `<img src="${profile.avatar}" />` : escapeHtml(me.charAt(0).toUpperCase())}</div><span class="story-plus-badge">+</span></div><span class="story-label">Your status</span>`;
-        addBtn.addEventListener("click", openStoryCreator);
+        addBtn.addEventListener("click", openWaAddStatusSheet);
         storiesTray.appendChild(addBtn);
 
         const byAuthor = new Map();
@@ -757,6 +790,32 @@
           row.addEventListener("click", () => openStoryViewer([s], 0));
           statusList.appendChild(row);
         }
+      }
+    }
+
+    function openWaAddStatusSheet() {
+      waAddStatusSheet?.classList.remove("hidden");
+      renderWaRecentsGrid();
+    }
+    function closeWaAddStatusSheet() {
+      waAddStatusSheet?.classList.add("hidden");
+    }
+    function renderWaRecentsGrid() {
+      if (!waRecentsGrid) return;
+      waRecentsGrid.querySelectorAll(".wa-recent-tile").forEach((n) => n.remove());
+      const recentPhotos = loadStories().map((s) => s.photo).filter(Boolean).slice(0, 10);
+      for (const src of recentPhotos) {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "wa-recent-tile";
+        tile.innerHTML = `<img src="${src}" alt="Recent status" />`;
+        tile.addEventListener("click", () => {
+          closeWaAddStatusSheet();
+          openStoryCreator();
+          storyDraft.photo = src;
+          renderStoryStage();
+        });
+        waRecentsGrid.appendChild(tile);
       }
     }
 
@@ -812,8 +871,31 @@
       }
     }
 
-    storyMineAddBtn?.addEventListener("click", openStoryCreator);
-    openStoryCreatorBtn?.addEventListener("click", openStoryCreator);
+    waAddStatusRow?.addEventListener("click", (e) => {
+      if (e.target === storyMineViewersBtn) { storyMineViewersBtn?.click(); return; }
+      openWaAddStatusSheet();
+    });
+    openStoryCreatorBtn?.addEventListener("click", openWaAddStatusSheet);
+    storyMineAddBtn?.addEventListener("click", openWaAddStatusSheet);
+    waFabText?.addEventListener("click", () => { openStoryCreator(); storyCaptionInput?.focus(); });
+    waSheetClose?.addEventListener("click", closeWaAddStatusSheet);
+    waAddStatusSheet?.addEventListener("click", (e) => { if (e.target === waAddStatusSheet) closeWaAddStatusSheet(); });
+    waToolText?.addEventListener("click", () => { closeWaAddStatusSheet(); openStoryCreator(); storyCaptionInput?.focus(); });
+    waToolMusic?.addEventListener("click", () => { closeWaAddStatusSheet(); openStoryCreator(); storyDraft.stickers.push({ type: "pill", value: "🎵 Now Playing", x: 50, y: 78 }); renderStoryStage(); });
+    waToolLayout?.addEventListener("click", () => { closeWaAddStatusSheet(); openStoryCreator(); storyDraft.bg = "linear-gradient(135deg,#0f172a,#00a884)"; renderStoryStage(); });
+    waToolVoice?.addEventListener("click", () => { closeWaAddStatusSheet(); openStoryCreator(); storyDraft.stickers.push({ type: "pill", value: "🎤 Voice Note", x: 50, y: 78 }); renderStoryStage(); });
+    waOpenFullStudio?.addEventListener("click", () => { closeWaAddStatusSheet(); openStoryCreator(); });
+    const handleWaMediaPick = async (file) => {
+      if (!file) return;
+      const compressed = await compressImageFile(file, 540, 0.75);
+      closeWaAddStatusSheet();
+      openStoryCreator();
+      storyDraft.photo = compressed;
+      renderStoryStage();
+    };
+    waSheetCameraInput?.addEventListener("change", (e) => handleWaMediaPick(e.target.files?.[0]));
+    waSheetGalleryInput?.addEventListener("change", (e) => handleWaMediaPick(e.target.files?.[0]));
+
     closeStoryCreator?.addEventListener("click", () => storyCreatorModal?.classList.add("hidden"));
     storyPhotoInput?.addEventListener("change", async (e) => { storyDraft.photo = await compressImageFile(e.target.files?.[0], 540, 0.75); renderStoryStage(); });
     storyCaptionInput?.addEventListener("input", () => { storyDraft.caption = storyCaptionInput.value; renderStoryStage(); });
@@ -884,7 +966,8 @@
       saveJSON(STATUS_KEY, loadStories().filter((x) => x.id !== s.id));
       closeStoryViewer();
     });
-    storyMineViewersBtn?.addEventListener("click", () => {
+    storyMineViewersBtn?.addEventListener("click", (e) => {
+      e.stopPropagation();
       const mine = loadStories().filter((s) => s.author === (profile?.name || "You"));
       const viewers = [...new Set(mine.flatMap((s) => s.viewers || []))];
       storyViewersList.innerHTML = viewers.length ? viewers.map((v) => `<div class="member-row"><span>${escapeHtml(v)}</span><span class="sync-tag synced">Seen</span></div>`).join("") : `<div class="system-pill">No viewers yet.</div>`;
