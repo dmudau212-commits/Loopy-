@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.5.0" />
+  <link rel="stylesheet" href="style.css?v=1.6.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -51,11 +51,11 @@
 
   <!-- SCREEN 2: HOME INBOX -->
   <div id="home-screen" class="screen">
-    <header class="inbox-header glass">
+    <header class="inbox-header insta-inbox-header glass">
       <div class="inbox-brand">
         <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
         <div id="home-user-initial" class="mini-avatar-fallback">L</div>
-        <h1>Loopy</h1>
+        <h1 id="home-username-title">Loopy</h1>
       </div>
       <div class="inbox-header-actions">
         <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room">+</button>
@@ -84,7 +84,10 @@
       <div id="people-search-results" class="people-search-results hidden"></div>
     </div>
 
+    <div id="inbox-quick-strip" class="inbox-quick-strip" aria-label="Quick rooms and friends"></div>
+
     <section id="tab-chats" class="tab-panel active">
+      <div class="inbox-section-label">Messages</div>
       <div id="chats-list" class="inbox-list"></div>
     </section>
 
@@ -121,15 +124,23 @@
 
     <nav class="bottom-nav glass">
       <button type="button" class="nav-tab active" data-tab="chats">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg></span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg>
+        </span>
         <span class="nav-label">Chats</span>
       </button>
       <button type="button" class="nav-tab" data-tab="status">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg></span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg>
+        </span>
         <span class="nav-label">Status</span>
       </button>
       <button type="button" class="nav-tab" data-tab="rooms">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg></span>
+        <span class="nav-pill-wrap">
+          <svg class="nav-icon-svg house-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linejoin="round"/>
+          </svg>
+        </span>
         <span class="nav-label">Rooms</span>
       </button>
     </nav>
@@ -357,7 +368,7 @@
     </div>
   </div>
 
-  <!-- INSTAGRAM-STYLE FULL-SCREEN STATUS VIEWER -->
+  <!-- FULL-SCREEN STATUS VIEWER -->
   <div id="story-viewer" class="story-viewer hidden">
     <div id="story-progress-row" class="story-progress-row"></div>
     <div class="story-viewer-head">
@@ -400,9 +411,9 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.6.0"></script>
   <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.5.0").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.6.0").catch(() => {});
   </script>
 </body>
 </html>
