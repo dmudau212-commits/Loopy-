@@ -1,7 +1,7 @@
 {
   "name": "Loopy — Watch & Chat",
   "short_name": "Loopy",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Watch movies together, sync timestamps, and chat with custom stickers in real time.",
   "start_url": "./",
   "display": "standalone",
