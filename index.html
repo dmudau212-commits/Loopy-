@@ -31,17 +31,21 @@
       </div>
 
       <div class="input-group">
-        <label for="generated-key-input">2. Generated Key (tap ✓ to accept)</label>
+        <label for="generated-key-input">2. Generated Key (tap check to accept)</label>
         <div class="code-row">
           <input type="text" id="generated-key-input" readonly />
-          <button type="button" id="regen-key-btn" class="secondary-btn" title="New key">↻</button>
-          <button type="button" id="accept-key-btn" class="check-btn" data-accepted="false" title="Accept generated key">✓</button>
+          <button type="button" id="regen-key-btn" class="secondary-btn" title="New key" aria-label="New key">
+            <svg class="ui-svg" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.68V4h-4.68l1.62 1.62A6 6 0 1 0 18 12h2z"/></svg>
+          </button>
+          <button type="button" id="accept-key-btn" class="check-btn" data-accepted="false" title="Accept generated key" aria-label="Accept generated key">
+            <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
+          </button>
         </div>
-        <span id="key-status-hint" class="field-hint">Not accepted yet — enter a password below or tap ✓</span>
+        <span id="key-status-hint" class="field-hint">Not accepted yet — enter a password below or accept key</span>
       </div>
 
       <div class="input-group">
-        <label for="password-input">3. Password <span id="pw-req-label">(required unless ✓ key accepted)</span></label>
+        <label for="password-input">3. Password <span id="pw-req-label">(required unless key accepted)</span></label>
         <input type="password" id="password-input" placeholder="Create password..." maxlength="32" autocomplete="off" />
       </div>
 
@@ -50,29 +54,25 @@
   </div>
 
   <!-- SCREEN 2: HOME INBOX -->
-  <div id="home-screen" class="screen">
-    <header id="home-main-header" class="inbox-header insta-inbox-header glass">
+  <div id="home-screen" class="screen ambient-canvas">
+    <header class="inbox-header glass">
       <div class="inbox-brand">
         <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
         <div id="home-user-initial" class="mini-avatar-fallback">L</div>
-        <h1 id="home-username-title">Loopy</h1>
+        <h1>Loopy</h1>
       </div>
       <div class="inbox-header-actions">
-        <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room">+</button>
-        <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu">⋮</button>
-      </div>
-    </header>
-
-    <header id="updates-header" class="wa-updates-header hidden">
-      <h1>Updates</h1>
-      <div class="wa-updates-actions">
-        <button type="button" id="updates-search-btn" class="wa-icon-btn" title="Search updates" aria-label="Search updates">🔍</button>
-        <button type="button" id="updates-menu-btn" class="wa-icon-btn" title="Updates menu" aria-label="Updates menu">⋮</button>
+        <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room" aria-label="New Room">
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M11 5h2v14h-2zM5 11h14v2H5z"/></svg>
+        </button>
+        <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu" aria-label="Menu">
+          <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
       </div>
     </header>
 
     <aside id="home-menu-drawer" class="popup-menu glass hidden">
-      <button type="button" id="menu-account-btn" class="menu-item">Account & Theme Settings</button>
+      <button type="button" id="menu-account-btn" class="menu-item">Account &amp; Theme Settings</button>
       <label class="menu-item">
         Change Profile Picture
         <input type="file" id="home-avatar-input" accept="image/*" hidden />
@@ -82,7 +82,7 @@
       <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Switch Account</button>
     </aside>
 
-    <div id="home-search-wrap" class="search-wrap">
+    <div class="search-wrap">
       <button type="button" id="oculon-bar" class="search-pill">
         <span class="oculon-ring"></span>
         <span>Search or ask Loopy AI</span>
@@ -92,64 +92,38 @@
       <div id="people-search-results" class="people-search-results hidden"></div>
     </div>
 
-    <div id="inbox-quick-strip" class="inbox-quick-strip" aria-label="Quick rooms and friends"></div>
-
     <section id="tab-chats" class="tab-panel active">
-      <div class="inbox-section-label">Messages</div>
       <div id="chats-list" class="inbox-list"></div>
     </section>
 
-    <section id="tab-status" class="tab-panel wa-status-panel">
-      <div class="wa-status-scroll">
-        <div class="wa-section-row">
-          <h2>Status</h2>
-          <span class="wa-lock-pill" title="Private statuses">🔒</span>
-        </div>
-
-        <button type="button" id="wa-add-status-row" class="wa-add-status-row">
-          <div class="wa-add-avatar-wrap">
-            <img id="wa-status-avatar" class="hidden" alt="Your status" />
-            <span id="wa-status-initial">L</span>
-            <span class="wa-plus-badge">+</span>
-          </div>
-          <div class="wa-add-status-copy">
-            <strong id="story-mine-title">Add status</strong>
-            <span id="story-mine-sub">Share a thought</span>
-          </div>
-          <span id="story-mine-viewers-btn" class="mini-pill-btn hidden" role="button" tabindex="0">Viewers</span>
-        </button>
-
-        <div class="stories-tray-wrap hidden">
+    <section id="tab-status" class="tab-panel moments-panel">
+      <div class="moments-scroll">
+        <div class="moments-strip-wrap">
           <div id="stories-tray" class="stories-tray"></div>
         </div>
 
-        <div id="story-mine-card" class="story-mine-card hidden">
+        <div id="story-mine-card" class="moment-hero-card">
           <div class="story-mine-meta">
-            <strong>My Status</strong>
-            <span class="status-text">24h status</span>
+            <strong id="story-mine-title">My Moment</strong>
+            <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker drop</span>
           </div>
           <div class="story-mine-actions">
-            <button type="button" id="story-mine-add-btn" class="primary-btn small">+ Add</button>
+            <button type="button" id="story-mine-viewers-btn" class="secondary-btn small hidden">Viewers</button>
+            <button type="button" id="story-mine-add-btn" class="primary-btn small">New Drop</button>
           </div>
         </div>
 
-        <div id="status-list" class="inbox-list wa-status-list"></div>
-
-        <div class="wa-channels-block">
-          <h3>Channels</h3>
-          <p>Stay updated on topics that matter to you. The channels you follow will appear here.</p>
+        <div class="story-section-head">
+          <span>Active Moments</span>
+          <button type="button" id="open-story-creator-btn" class="add-sticker-btn">Create Drop</button>
         </div>
-      </div>
-
-      <div class="wa-fab-stack">
-        <button type="button" id="wa-fab-text" class="wa-fab-secondary" title="Text status" aria-label="Text status">✎</button>
-        <button type="button" id="open-story-creator-btn" class="wa-fab-primary" title="Add status" aria-label="Add status">📷+</button>
+        <div id="status-list" class="inbox-list"></div>
       </div>
     </section>
 
     <section id="tab-rooms" class="tab-panel">
       <div class="rooms-top-bar">
-        <button type="button" id="create-room-btn" class="primary-btn small">+ Create Room</button>
+        <button type="button" id="create-room-btn" class="primary-btn small">Create Room</button>
         <button type="button" id="join-room-btn" class="secondary-btn small">Join Key</button>
       </div>
       <div id="rooms-list" class="inbox-list"></div>
@@ -157,82 +131,27 @@
 
     <nav class="bottom-nav glass">
       <button type="button" class="nav-tab active" data-tab="chats">
-        <span class="nav-pill-wrap">
-          <svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg>
-        </span>
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg></span>
         <span class="nav-label">Chats</span>
       </button>
       <button type="button" class="nav-tab" data-tab="status">
-        <span class="nav-pill-wrap">
-          <svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg>
-        </span>
-        <span class="nav-label">Status</span>
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg></span>
+        <span class="nav-label">Moments</span>
       </button>
       <button type="button" class="nav-tab" data-tab="rooms">
-        <span class="nav-pill-wrap">
-          <svg class="nav-icon-svg house-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linejoin="round"/>
-          </svg>
-        </span>
+        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg></span>
         <span class="nav-label">Rooms</span>
       </button>
     </nav>
-  </div>
-
-  <!-- WHATSAPP-STYLE ADD STATUS SHEET -->
-  <div id="wa-add-status-sheet" class="wa-sheet-backdrop hidden" role="dialog" aria-modal="true" aria-label="Add status">
-    <div class="wa-sheet-card">
-      <div class="wa-sheet-grabber"></div>
-      <div class="wa-sheet-head">
-        <button type="button" id="wa-sheet-close" class="wa-sheet-close" aria-label="Close">✕</button>
-        <h2>Add status</h2>
-        <span style="width:32px;"></span>
-      </div>
-
-      <div class="wa-sheet-tools">
-        <button type="button" id="wa-tool-text" class="wa-tool-btn">
-          <span class="wa-tool-circle">✎</span>
-          <span>Text</span>
-        </button>
-        <button type="button" id="wa-tool-music" class="wa-tool-btn">
-          <span class="wa-tool-circle">♪</span>
-          <span>Music</span>
-        </button>
-        <button type="button" id="wa-tool-layout" class="wa-tool-btn">
-          <span class="wa-tool-circle">⊞</span>
-          <span>Layout</span>
-        </button>
-        <button type="button" id="wa-tool-voice" class="wa-tool-btn">
-          <span class="wa-tool-circle">🎤</span>
-          <span>Voice</span>
-        </button>
-      </div>
-
-      <div class="wa-recents-bar">
-        <button type="button" id="wa-recents-btn" class="wa-recents-btn">Recents ▾</button>
-        <button type="button" id="wa-open-full-studio" class="add-sticker-btn">Sticker Studio</button>
-      </div>
-
-      <div id="wa-recents-grid" class="wa-recents-grid">
-        <label class="wa-camera-tile">
-          <span class="wa-camera-icon">📷</span>
-          <span>Camera</span>
-          <input type="file" id="wa-sheet-camera-input" accept="image/*" capture="environment" hidden />
-        </label>
-        <label class="wa-camera-tile wa-gallery-tile">
-          <span class="wa-camera-icon">🖼️</span>
-          <span>Gallery</span>
-          <input type="file" id="wa-sheet-gallery-input" accept="image/*" hidden />
-        </label>
-      </div>
-    </div>
   </div>
 
   <!-- SCREEN 3: ROOM + WATCH DOCK -->
   <div id="app-screen" class="screen">
     <header class="gc-header glass">
       <div class="gc-info">
-        <button type="button" id="back-to-home-btn" class="back-btn" title="Back to Inbox">‹</button>
+        <button type="button" id="back-to-home-btn" class="back-btn" title="Back to Inbox" aria-label="Back to Inbox">
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+        </button>
         <div class="gc-avatar-wrap">
           <img id="gc-avatar-img" class="gc-avatar-img hidden" alt="GC" />
           <div class="gc-avatar" id="gc-avatar">M</div>
@@ -243,10 +162,15 @@
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" id="members-btn" class="count-pill" title="Room members & sync status">👥 <span id="member-count">1</span></button>
+        <button type="button" id="members-btn" class="count-pill" title="Room members &amp; sync status">
+          <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm-8 1c-2.3 0-7 1.1-7 3.4V20h5v-2c0-1.2.7-2.2 2-3z"/></svg>
+          <span id="member-count">1</span>
+        </button>
         <button type="button" id="share-room-btn" class="copy-pill" title="Share Room Invite">Share</button>
-        <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">🎬 Watch</button>
-        <button type="button" id="room-menu-btn" class="icon-circle-btn small" title="Room settings">⋮</button>
+        <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">Watch</button>
+        <button type="button" id="room-menu-btn" class="icon-circle-btn small" title="Room settings" aria-label="Room settings">
+          <svg class="ui-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
       </div>
     </header>
 
@@ -255,10 +179,10 @@
     <aside id="room-menu-drawer" class="members-drawer glass hidden" aria-label="Room settings">
       <div class="drawer-head">
         <span>Room Menu</span>
-        <button type="button" id="close-room-menu-btn" class="icon-close">✕</button>
+        <button type="button" id="close-room-menu-btn" class="icon-close" aria-label="Close">✕</button>
       </div>
       <div class="room-menu-actions">
-        <button type="button" id="room-add-people-btn" class="menu-item">+ Add People (Share Invite)</button>
+        <button type="button" id="room-add-people-btn" class="menu-item">Add People (Share Invite)</button>
         <label class="menu-item">
           Change GC Picture
           <input type="file" id="room-avatar-change-input" accept="image/*" hidden />
@@ -276,20 +200,20 @@
         <div class="sub-head">Join Requests</div>
         <div id="requests-list" class="requests-list"></div>
       </div>
-      <div class="sub-head">Members & Admins</div>
+      <div class="sub-head">Members &amp; Admins</div>
       <div id="admin-members-list" class="members-list"></div>
     </aside>
 
     <div id="pinned-bar" class="pinned-bar hidden">
-      <span class="pinned-label">📌 Pinned</span>
+      <span class="pinned-label">Pinned</span>
       <div id="pinned-preview" class="pinned-preview"></div>
       <button type="button" id="unpin-btn" class="icon-close" title="Unpin">✕</button>
     </div>
 
     <aside id="members-drawer" class="members-drawer glass hidden" aria-label="Room members">
       <div class="drawer-head">
-        <span>Room Sync & Roster</span>
-        <button type="button" id="close-members-btn" class="icon-close">✕</button>
+        <span>Room Sync &amp; Roster</span>
+        <button type="button" id="close-members-btn" class="icon-close" aria-label="Close">✕</button>
       </div>
       <div id="members-list" class="members-list"></div>
     </aside>
@@ -303,31 +227,31 @@
         </div>
       </div>
       <div class="player-bar glass">
-        <label class="file-btn">📁 Phone File<input type="file" id="file-picker" accept="video/*" hidden /></label>
+        <label class="file-btn">Phone File<input type="file" id="file-picker" accept="video/*" hidden /></label>
         <input type="text" id="url-input" placeholder="Paste YouTube or .mp4 link..." />
         <button type="button" id="load-url-btn" class="mini-btn">Load</button>
-        <button type="button" id="sync-now-btn" class="sync-btn hidden" title="Snap to Host Timestamp">🔄 Sync</button>
-        <button type="button" id="ready-btn" class="ready-btn" data-ready="false">⏳ Not Ready</button>
+        <button type="button" id="sync-now-btn" class="sync-btn hidden" title="Snap to Host Timestamp">Sync</button>
+        <button type="button" id="ready-btn" class="ready-btn" data-ready="false">Not Ready</button>
       </div>
     </section>
 
-    <main id="chat-feed" class="chat-feed">
-      <div class="system-pill">Welcome to Loopy! Tap <b>🎬 Watch</b> above to open the movie player.</div>
+    <main id="chat-feed" class="chat-feed ambient-canvas">
+      <div class="system-pill">Welcome to Loopy. Tap <b>Watch</b> above to open the movie player.</div>
     </main>
 
     <section id="sticker-drawer" class="sticker-drawer glass hidden" aria-label="Sticker studio">
       <div class="drawer-head">
         <span>Sticker Studio</span>
         <div class="sticker-head-actions">
-          <button type="button" id="sticker-studio-toggle" class="add-sticker-btn">+ Create</button>
-          <button type="button" id="close-sticker-btn" class="icon-close">✕</button>
+          <button type="button" id="sticker-studio-toggle" class="add-sticker-btn">Create</button>
+          <button type="button" id="close-sticker-btn" class="icon-close" aria-label="Close">✕</button>
         </div>
       </div>
       <div id="sticker-creator" class="sticker-creator hidden">
         <div class="creator-preview-row">
           <canvas id="sticker-canvas" width="256" height="256" class="sticker-canvas"></canvas>
           <div class="creator-controls">
-            <label class="file-btn">📷 Pick Photo<input type="file" id="sticker-file-input" accept="image/*" hidden /></label>
+            <label class="file-btn">Pick Photo<input type="file" id="sticker-file-input" accept="image/*" hidden /></label>
             <input type="text" id="sticker-caption-input" placeholder="Caption (optional)..." maxlength="24" />
             <div class="creator-btns">
               <button type="button" id="save-created-sticker-btn" class="mini-btn">Save</button>
@@ -342,17 +266,23 @@
     <div id="typing-indicator" class="typing-indicator hidden"></div>
 
     <footer class="chat-composer glass">
-      <button type="button" id="sticker-toggle-btn" class="sticker-btn" title="Stickers">🎭</button>
+      <button type="button" id="sticker-toggle-btn" class="sticker-btn" title="Stickers" aria-label="Stickers">
+        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm3.5 6.5A1.5 1.5 0 1 1 14 10a1.5 1.5 0 0 1 1.5-1.5zm-7 0A1.5 1.5 0 1 1 7 10a1.5 1.5 0 0 1 1.5-1.5zM12 17.5a5.5 5.5 0 0 1-4.8-2.9h9.6a5.5 5.5 0 0 1-4.8 2.9z"/></svg>
+      </button>
       <input type="text" id="msg-input" placeholder="Message GC..." autocomplete="off" />
-      <button type="button" id="send-btn" class="send-btn" aria-label="Send">➤</button>
+      <button type="button" id="send-btn" class="send-btn" aria-label="Send">
+        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 20l19-8L3 4v6l13 2-13 2v6z"/></svg>
+      </button>
     </footer>
   </div>
 
   <!-- SCREEN 4: SETTINGS & THEME -->
-  <div id="settings-screen" class="screen">
+  <div id="settings-screen" class="screen ambient-canvas">
     <header class="settings-header glass">
-      <button type="button" id="settings-back-btn" class="back-btn">‹</button>
-      <h2>Account & Theme</h2>
+      <button type="button" id="settings-back-btn" class="back-btn" aria-label="Back">
+        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
+      </button>
+      <h2>Account &amp; Theme</h2>
     </header>
     <div class="settings-scroll">
       <div class="settings-profile-hero">
@@ -375,16 +305,16 @@
           </select>
         </div>
         <div class="accent-swatches">
-          <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;"></button>
-          <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;"></button>
-          <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;"></button>
-          <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;"></button>
-          <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;"></button>
+          <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;" aria-label="Emerald"></button>
+          <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;" aria-label="Ocean"></button>
+          <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;" aria-label="Violet"></button>
+          <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;" aria-label="Coral"></button>
+          <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;" aria-label="Rose"></button>
         </div>
       </div>
 
       <div class="settings-card">
-        <div class="settings-card-title">Friends & Blocked</div>
+        <div class="settings-card-title">Friends &amp; Blocked</div>
         <div id="friends-list-box" class="members-list"></div>
         <div id="blocked-list-box" class="members-list"></div>
       </div>
@@ -403,7 +333,7 @@
         </label>
         <div style="flex:1;min-width:0;"><input type="text" id="new-room-name" placeholder="e.g. Late Night Movies" maxlength="28" /></div>
       </div>
-      <button type="button" id="confirm-create-room" class="primary-btn">Create & Open Room</button>
+      <button type="button" id="confirm-create-room" class="primary-btn">Create &amp; Open Room</button>
     </div>
   </div>
 
@@ -426,31 +356,31 @@
     </div>
   </div>
 
-  <!-- STATUS CREATOR MODAL -->
+  <!-- MOMENT CREATOR MODAL -->
   <div id="story-creator-modal" class="modal-backdrop hidden">
     <div class="story-modal-card">
-      <div class="drawer-head"><span>Create Status (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
+      <div class="drawer-head"><span>Create Moment (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
       <div id="story-stage" class="story-stage">
-        <img id="story-stage-img" class="story-bg-img hidden" alt="Status" />
+        <img id="story-stage-img" class="story-bg-img hidden" alt="Moment" />
         <div id="story-stage-caption" class="story-caption-overlay"></div>
         <div id="story-stage-stickers"></div>
       </div>
       <div class="story-toolbar">
-        <label class="file-btn">📷 Photo<input type="file" id="story-photo-input" accept="image/*" hidden /></label>
+        <label class="file-btn">Photo<input type="file" id="story-photo-input" accept="image/*" hidden /></label>
         <div class="story-bg-swatches">
-          <button type="button" class="story-bg-dot active" data-bg="linear-gradient(135deg,#1f2c34,#515bd4)" style="background:#515bd4;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#f58529,#dd2a7b)" style="background:#dd2a7b;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#00a884,#0284c7)" style="background:#00a884;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#111b21,#000000)" style="background:#111b21;"></button>
+          <button type="button" class="story-bg-dot active" data-bg="linear-gradient(135deg,#18222d,#3b4cca)" style="background:#3b4cca;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#0f292e,#00a884)" style="background:#00a884;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#25163b,#8b5cf6)" style="background:#8b5cf6;"></button>
+          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#10171d,#05080b)" style="background:#10171d;"></button>
         </div>
       </div>
       <input type="text" id="story-caption-input" placeholder="Add caption..." maxlength="90" />
       <div id="story-sticker-tray" class="story-sticker-tray"></div>
-      <button type="button" id="publish-story-btn" class="primary-btn">Post Status</button>
+      <button type="button" id="publish-story-btn" class="primary-btn">Post Moment</button>
     </div>
   </div>
 
-  <!-- FULL-SCREEN STATUS VIEWER -->
+  <!-- FULL-SCREEN MOMENT VIEWER -->
   <div id="story-viewer" class="story-viewer hidden">
     <div id="story-progress-row" class="story-progress-row"></div>
     <div class="story-viewer-head">
@@ -462,9 +392,9 @@
         </div>
       </div>
       <div class="story-viewer-actions">
-        <button type="button" id="story-pause-btn" class="icon-circle-btn small">⏸</button>
-        <button type="button" id="story-delete-btn" class="icon-circle-btn small hidden">🗑</button>
-        <button type="button" id="story-viewer-close" class="icon-circle-btn small">✕</button>
+        <button type="button" id="story-pause-btn" class="icon-circle-btn small" aria-label="Pause">II</button>
+        <button type="button" id="story-delete-btn" class="icon-circle-btn small hidden" aria-label="Delete">Del</button>
+        <button type="button" id="story-viewer-close" class="icon-circle-btn small" aria-label="Close">✕</button>
       </div>
     </div>
     <div id="story-viewer-stage" class="story-viewer-stage">
@@ -473,22 +403,24 @@
     </div>
     <div class="story-viewer-footer">
       <div class="story-reactions-row">
-        <button type="button" class="story-react-btn" data-emoji="🔥">🔥</button>
-        <button type="button" class="story-react-btn" data-emoji="😂">😂</button>
-        <button type="button" class="story-react-btn" data-emoji="❤️">❤️</button>
-        <button type="button" class="story-react-btn" data-emoji="😮">😮</button>
-        <button type="button" class="story-react-btn" data-emoji="👏">👏</button>
-        <button type="button" class="story-react-btn" data-emoji="🙌">🙌</button>
+        <button type="button" class="story-react-btn" data-emoji="+1">+1</button>
+        <button type="button" class="story-react-btn" data-emoji="Hype">Hype</button>
+        <button type="button" class="story-react-btn" data-emoji="Wild">Wild</button>
+        <button type="button" class="story-react-btn" data-emoji="GG">GG</button>
+        <button type="button" class="story-react-btn" data-emoji="Mood">Mood</button>
+        <button type="button" class="story-react-btn" data-emoji="Drop">Drop</button>
       </div>
       <div class="story-reply-row">
         <input type="text" id="story-reply-input" placeholder="Send message..." />
-        <button type="button" id="story-reply-send" class="send-btn" aria-label="Send">➤</button>
+        <button type="button" id="story-reply-send" class="send-btn" aria-label="Send">
+          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 20l19-8L3 4v6l13 2-13 2v6z"/></svg>
+        </button>
       </div>
     </div>
   </div>
 
   <div id="story-viewers-sheet" class="story-viewers-sheet hidden">
-    <div class="drawer-head"><span>Status Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
+    <div class="drawer-head"><span>Moment Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
     <div id="story-viewers-list" class="members-list"></div>
   </div>
 
