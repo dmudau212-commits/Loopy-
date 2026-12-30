@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.7.0" />
+  <link rel="stylesheet" href="style.css?v=1.8.0" />
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#00a884" />
 </head>
@@ -72,7 +72,7 @@
     </header>
 
     <aside id="home-menu-drawer" class="popup-menu glass hidden">
-      <button type="button" id="menu-account-btn" class="menu-item">Account &amp; Theme Settings</button>
+      <button type="button" id="menu-account-btn" class="menu-item">Account &amp; Settings</button>
       <label class="menu-item">
         Change Profile Picture
         <input type="file" id="home-avatar-input" accept="image/*" hidden />
@@ -85,10 +85,10 @@
     <div class="search-wrap">
       <button type="button" id="oculon-bar" class="search-pill">
         <span class="oculon-ring"></span>
-        <span>Search or ask Loopy AI</span>
+        <span>Search @handle, rooms, or ask Loopy AI</span>
       </button>
       <div id="oculon-toast" class="oculon-toast hidden">Oculon not available yet</div>
-      <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Search for rooms/chats" autocomplete="off" />
+      <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Type @handle or room name..." autocomplete="off" />
       <div id="people-search-results" class="people-search-results hidden"></div>
     </div>
 
@@ -276,48 +276,143 @@
     </footer>
   </div>
 
-  <!-- SCREEN 4: SETTINGS & THEME -->
+  <!-- SCREEN 4: SETTINGS HUB (NATIVE APP STYLE) -->
   <div id="settings-screen" class="screen ambient-canvas">
     <header class="settings-header glass">
       <button type="button" id="settings-back-btn" class="back-btn" aria-label="Back">
         <svg class="ui-svg" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
       </button>
-      <h2>Account &amp; Theme</h2>
+      <h2>Settings</h2>
     </header>
+
     <div class="settings-scroll">
-      <div class="settings-profile-hero">
-        <label class="settings-avatar-btn" title="Change profile picture">
-          <img id="settings-avatar-img" class="hidden" alt="Avatar" />
-          <span id="settings-avatar-initial">L</span>
-          <input type="file" id="settings-avatar-input" accept="image/*" hidden />
-        </label>
-        <div id="settings-username-label" class="settings-username-label">@user</div>
+      <!-- Profile Hero + Live Stats -->
+      <div class="settings-hero-card">
+        <div class="settings-hero-top">
+          <label class="settings-avatar-btn" title="Change profile picture">
+            <img id="settings-avatar-img" class="hidden" alt="Avatar" />
+            <span id="settings-avatar-initial">L</span>
+            <input type="file" id="settings-avatar-input" accept="image/*" hidden />
+          </label>
+          <div class="settings-hero-info">
+            <div id="settings-username-label" class="settings-username-label">@user</div>
+            <div class="settings-hero-sub">Tap avatar to update photo</div>
+          </div>
+        </div>
+        <div class="settings-stats-row">
+          <div class="stat-pill"><strong id="stat-friends">0</strong><span>Linked</span></div>
+          <div class="stat-pill"><strong id="stat-blocked">0</strong><span>Blocked</span></div>
+          <div class="stat-pill"><strong id="stat-rooms">0</strong><span>Rooms</span></div>
+        </div>
       </div>
 
+      <!-- Appearance -->
+      <div class="settings-group-label">Appearance</div>
       <div class="settings-card">
-        <div class="settings-card-title">Appearance</div>
-        <div class="input-group" style="margin-bottom:0;">
-          <label for="theme-mode-select">Theme Mode</label>
-          <select id="theme-mode-select" class="theme-select">
-            <option value="system">System Default</option>
+        <div class="setting-row">
+          <div class="setting-icon-badge">
+            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+          </div>
+          <div class="setting-row-text">
+            <strong>Theme Mode</strong>
+            <span>Match phone or pick dark / light</span>
+          </div>
+          <select id="theme-mode-select" class="theme-select compact">
+            <option value="system">System</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
           </select>
         </div>
-        <div class="accent-swatches">
-          <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;" aria-label="Emerald"></button>
-          <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;" aria-label="Ocean"></button>
-          <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;" aria-label="Violet"></button>
-          <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;" aria-label="Coral"></button>
-          <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;" aria-label="Rose"></button>
+        <div class="setting-divider"></div>
+        <div class="setting-row column">
+          <div class="setting-row-text">
+            <strong>Accent Color</strong>
+            <span>Changes glows, bubbles, and active tabs</span>
+          </div>
+          <div class="accent-swatches">
+            <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;" aria-label="Emerald"></button>
+            <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;" aria-label="Ocean"></button>
+            <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;" aria-label="Violet"></button>
+            <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;" aria-label="Coral"></button>
+            <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;" aria-label="Rose"></button>
+          </div>
         </div>
       </div>
 
+      <!-- People & Privacy -->
+      <div class="settings-group-label">People &amp; Privacy</div>
       <div class="settings-card">
-        <div class="settings-card-title">Friends &amp; Blocked</div>
-        <div id="friends-list-box" class="members-list"></div>
-        <div id="blocked-list-box" class="members-list"></div>
+        <div class="setting-row column">
+          <div class="setting-row-head">
+            <div class="setting-icon-badge">
+              <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm-8 1c-2.3 0-7 1.1-7 3.4V20h5v-2c0-1.2.7-2.2 2-3z"/></svg>
+            </div>
+            <div class="setting-row-text">
+              <strong>Linked People</strong>
+              <span>DM, unlink, or block anyone you linked</span>
+            </div>
+          </div>
+          <div id="friends-list-box" class="members-list full-w"></div>
+        </div>
+        <div class="setting-divider"></div>
+        <div class="setting-row column">
+          <div class="setting-row-head">
+            <div class="setting-icon-badge danger">
+              <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zM4 12a8 8 0 0 1 12.9-6.3L5.7 16.9A7.94 7.94 0 0 1 4 12zm8 8a7.94 7.94 0 0 1-4.9-1.7L18.3 7.1A8 8 0 0 1 12 20z"/></svg>
+            </div>
+            <div class="setting-row-text">
+              <strong>Blocked Accounts</strong>
+              <span>Blocked handles cannot message you</span>
+            </div>
+          </div>
+          <div class="block-quick-row">
+            <input type="text" id="block-handle-input" placeholder="Block @handle..." maxlength="24" autocomplete="off" />
+            <button type="button" id="block-handle-btn" class="mini-pill-btn danger">Block</button>
+          </div>
+          <div id="blocked-list-box" class="members-list full-w"></div>
+        </div>
       </div>
+
+      <!-- How-To Guides -->
+      <div class="settings-group-label">Loopy Guides</div>
+      <div class="settings-card">
+        <button type="button" class="accordion-head" data-acc="guide-leave">
+          <div class="setting-icon-badge">
+            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v3H3v4h7v3zm9-14h-7v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>
+          </div>
+          <div class="setting-row-text">
+            <strong>How to leave a GC</strong>
+            <span>Exit safely or clear it from your inbox</span>
+          </div>
+          <span class="acc-chev">▾</span>
+        </button>
+        <div id="guide-leave" class="accordion-body hidden">
+          <div class="guide-step"><span class="step-num">1</span><span>Open the GC and tap the <strong>three-dots menu</strong> in the top-right corner.</span></div>
+          <div class="guide-step"><span class="step-num">2</span><span>Tap <strong>Exit to Inbox</strong> to step out without deleting history.</span></div>
+          <div class="guide-step"><span class="step-num">3</span><span>To hide a GC permanently, delete it from your Rooms list once no longer needed.</span></div>
+        </div>
+
+        <div class="setting-divider"></div>
+
+        <button type="button" class="accordion-head" data-acc="guide-host">
+          <div class="setting-icon-badge">
+            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg>
+          </div>
+          <div class="setting-row-text">
+            <strong>How admins host a movie night</strong>
+            <span>Load, sync timestamps, and manage requests</span>
+          </div>
+          <span class="acc-chev">▾</span>
+        </button>
+        <div id="guide-host" class="accordion-body hidden">
+          <div class="guide-step"><span class="step-num">1</span><span>Tap <strong>Watch</strong> in the room header to open the Watch Dock.</span></div>
+          <div class="guide-step"><span class="step-num">2</span><span>Pick a local <strong>Phone File</strong> or paste a YouTube / .mp4 link and hit <strong>Load</strong>.</span></div>
+          <div class="guide-step"><span class="step-num">3</span><span>Have everyone tap <strong>Ready</strong>, then hit play—your timestamp auto-syncs to guests.</span></div>
+          <div class="guide-step"><span class="step-num">4</span><span>Open <strong>Room Menu</strong> to accept join requests or toggle admin permissions.</span></div>
+        </div>
+      </div>
+
+      <div class="settings-footer-note">Loopy v1.8.0 • Concept Studio</div>
     </div>
   </div>
 
@@ -425,9 +520,9 @@
   </div>
 
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.7.0"></script>
+  <script src="app.js?v=1.8.0"></script>
   <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.7.0").catch(() => {});
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.8.0").catch(() => {});
   </script>
 </body>
 </html>
