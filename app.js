@@ -1,4 +1,4 @@
-/* Loopy v1.7.0 — Original Watch & Chat App */
+/* Loopy v1.8.0 — Original Watch & Chat App */
 (() => {
   "use strict";
 
@@ -11,12 +11,14 @@
     BLOCKED: "loopy_blocked_v1",
     THEME: "loopy_theme_v1",
     ACCENT: "loopy_accent_v1",
-    DM_LIMITS: "loopy_dm_limits_v1"
+    DM_LIMITS: "loopy_dm_limits_v1",
+    LINK_REQUESTS: "loopy_link_requests_v1"
   };
 
   const STORY_TTL = 24 * 60 * 60 * 1000;
   const INVITE_TTL = 2 * 60 * 60 * 1000;
   const STORY_DURATION_MS = 5000;
+  const DM_REQUEST_LIMIT = 2;
 
   const $ = (id) => document.getElementById(id);
 
@@ -119,7 +121,7 @@
   const msgInput = $("msg-input");
   const sendBtn = $("send-btn");
 
-  // Settings
+  // Settings Hub
   const settingsBackBtn = $("settings-back-btn");
   const settingsAvatarInput = $("settings-avatar-input");
   const settingsAvatarImg = $("settings-avatar-img");
@@ -128,6 +130,11 @@
   const themeModeSelect = $("theme-mode-select");
   const friendsListBox = $("friends-list-box");
   const blockedListBox = $("blocked-list-box");
+  const statFriends = $("stat-friends");
+  const statBlocked = $("stat-blocked");
+  const statRooms = $("stat-rooms");
+  const blockHandleInput = $("block-handle-input");
+  const blockHandleBtn = $("block-handle-btn");
 
   // Modals
   const createRoomModal = $("create-room-modal");
@@ -182,6 +189,7 @@
   let friends = loadJSON(STORAGE.FRIENDS, []);
   let blocked = loadJSON(STORAGE.BLOCKED, []);
   let dmLimits = loadJSON(STORAGE.DM_LIMITS, {});
+  let linkRequests = loadJSON(STORAGE.LINK_REQUESTS, { incoming: [], outgoing: [] });
   let activeTab = "chats";
   let activeRoom = null;
   let pendingAvatarData = "";
@@ -266,6 +274,79 @@
     el.textContent = msg;
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 2200);
+  }
+
+  function normalizeHandle(raw) {
+    return String(raw || "")
+      .trim()
+      .replace(/^@+/, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_");
+  }
+
+  function dmRoomId(handleA, handleB) {
+    return `dm:${[handleA, handleB].sort().join(":")}`;
+  }
+
+  function isLinkedHandle(handle) {
+    return friends.includes(handle);
+  }
+
+  function addFriendHandle(handle) {
+    const clean = normalizeHandle(handle);
+    if (!clean || !profile || clean === profile.handle) return;
+    if (!friends.includes(clean)) {
+      friends.unshift(clean);
+      saveJSON(STORAGE.FRIENDS, friends);
+      showToast(`Linked with @${clean}`);
+    }
+    renderSettingsLists();
+  }
+
+  function acceptLinkRequest(handle) {
+    const clean = normalizeHandle(handle);
+    if (!clean) return;
+    linkRequests.incoming = linkRequests.incoming.filter((h) => h !== clean);
+    saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
+    addFriendHandle(clean);
+    if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === clean) {
+      updateDmLimitBanner();
+    }
+  }
+
+  function sendLinkRequest(handle) {
+    const clean = normalizeHandle(handle);
+    if (!clean || !profile || clean === profile.handle || blocked.includes(clean)) return;
+    if (!linkRequests.outgoing.includes(clean)) {
+      linkRequests.outgoing.push(clean);
+      saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
+    }
+    showToast(`Link request sent to @${clean}`);
+  }
+
+  function blockHandle(raw) {
+    const clean = normalizeHandle(raw);
+    if (!clean || !profile) return;
+    if (clean === profile.handle) return showToast("You cannot block yourself");
+    friends = friends.filter((x) => x !== clean);
+    if (!blocked.includes(clean)) blocked.unshift(clean);
+    saveJSON(STORAGE.FRIENDS, friends);
+    saveJSON(STORAGE.BLOCKED, blocked);
+    renderSettingsLists();
+    if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === clean) {
+      updateDmLimitBanner();
+    }
+    showToast(`Blocked @${clean}`);
+  }
+
+  function unblockHandle(clean) {
+    blocked = blocked.filter((x) => x !== clean);
+    saveJSON(STORAGE.BLOCKED, blocked);
+    renderSettingsLists();
+    if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === clean) {
+      updateDmLimitBanner();
+    }
+    showToast(`Unblocked @${clean}`);
   }
 
   // THEME
@@ -465,7 +546,7 @@
     showScreen(setupScreen);
   });
 
-  // Search bar
+  // Search bar + @handle lookup & DM creation
   oculonBar.addEventListener("click", () => {
     oculonToast.classList.remove("hidden");
     realSearchInput.classList.remove("hidden");
@@ -474,27 +555,106 @@
     oculonTapTimer = setTimeout(() => oculonToast.classList.add("hidden"), 2200);
   });
 
+  function openOrCreateDM(rawHandle) {
+    const clean = normalizeHandle(rawHandle);
+    if (!clean || !profile) return;
+    if (clean === profile.handle) return showToast("That's your own handle");
+    if (blocked.includes(clean)) return showToast(`@${clean} is blocked`);
+
+    const id = dmRoomId(profile.handle, clean);
+    let room = rooms.find((r) => r.id === id);
+    if (!room) {
+      room = {
+        id,
+        name: `@${clean}`,
+        type: "dm",
+        peerHandle: clean,
+        avatar: "",
+        owner: profile.handle,
+        admins: [profile.handle],
+        adminsCanAccept: false,
+        members: [
+          { handle: profile.handle, name: profile.username, role: "owner", ready: false },
+          { handle: clean, name: `@${clean}`, role: "member", ready: false }
+        ],
+        requests: [],
+        messages: [
+          { id: `sys-${Date.now()}`, sender: "System", role: "system", text: `Direct message with @${clean}. You can send 2 preview messages before link is accepted.`, time: nowTime(), type: "system" }
+        ],
+        pinned: null,
+        lastTime: nowTime()
+      };
+      rooms.unshift(room);
+      saveJSON(STORAGE.ROOMS, rooms);
+      renderAllHome();
+    }
+    realSearchInput.value = "";
+    peopleSearchResults.classList.add("hidden");
+    peopleSearchResults.innerHTML = "";
+    openRoom(id);
+  }
+
   realSearchInput.addEventListener("input", () => {
-    const q = realSearchInput.value.trim().toLowerCase();
+    const raw = realSearchInput.value.trim();
+    const q = raw.toLowerCase();
     renderChatsList(q);
     renderRoomsList(q);
-    if (!q) {
+
+    if (!raw) {
       peopleSearchResults.classList.add("hidden");
       peopleSearchResults.innerHTML = "";
       return;
     }
-    const matches = rooms.filter((r) => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
-    if (matches.length === 0) {
-      peopleSearchResults.classList.add("hidden");
-      return;
+
+    const roomMatches = rooms.filter((r) => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+    const cleanHandle = normalizeHandle(raw);
+    const showHandleAction = cleanHandle.length >= 2 && profile && cleanHandle !== profile.handle;
+    const isAlreadyLinked = isLinkedHandle(cleanHandle);
+
+    let html = "";
+    if (showHandleAction) {
+      html += `
+        <div class="member-row">
+          <span><strong>@${escapeHTML(cleanHandle)}</strong></span>
+          <div style="display:flex;gap:5px;">
+            <button type="button" class="mini-pill-btn" data-add-friend="${escapeHTML(cleanHandle)}">${isAlreadyLinked ? "Linked" : "Link"}</button>
+            <button type="button" class="mini-pill-btn" data-open-dm="${escapeHTML(cleanHandle)}">DM</button>
+          </div>
+        </div>
+      `;
     }
-    peopleSearchResults.classList.remove("hidden");
-    peopleSearchResults.innerHTML = matches.slice(0, 3).map((r) => `
+
+    html += roomMatches.slice(0, 3).map((r) => `
       <div class="member-row" data-room-jump="${escapeHTML(r.id)}">
         <span><strong>${escapeHTML(r.name)}</strong> (${escapeHTML(r.id)})</span>
         <button type="button" class="mini-pill-btn">Open</button>
       </div>
     `).join("");
+
+    if (!html) {
+      peopleSearchResults.classList.add("hidden");
+      peopleSearchResults.innerHTML = "";
+      return;
+    }
+
+    peopleSearchResults.classList.remove("hidden");
+    peopleSearchResults.innerHTML = html;
+
+    peopleSearchResults.querySelectorAll("[data-add-friend]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        addFriendHandle(btn.dataset.addFriend);
+        btn.textContent = "Linked";
+      });
+    });
+
+    peopleSearchResults.querySelectorAll("[data-open-dm]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openOrCreateDM(btn.dataset.openDm);
+      });
+    });
+
     peopleSearchResults.querySelectorAll("[data-room-jump]").forEach((row) => {
       row.addEventListener("click", () => openRoom(row.dataset.roomJump));
     });
@@ -528,7 +688,7 @@
     const list = rooms.filter((r) => !filter || r.name.toLowerCase().includes(filter));
     chatsList.innerHTML = list.length
       ? list.map(renderInboxRow).join("")
-      : `<div class="system-pill">No chats yet. Create a room to start.</div>`;
+      : `<div class="system-pill">No chats yet. Create a room or search @handle.</div>`;
     chatsList.querySelectorAll("[data-open-room]").forEach((el) => {
       el.addEventListener("click", () => openRoom(el.dataset.openRoom));
     });
@@ -622,7 +782,9 @@
     if (!activeRoom) return;
     showScreen(appScreen);
     gcTitle.textContent = activeRoom.name;
-    gcStatus.textContent = `@${profile.handle} • Room: ${activeRoom.id}`;
+    gcStatus.textContent = activeRoom.type === "dm"
+      ? `Direct Message • @${activeRoom.peerHandle || ""}`
+      : `@${profile.handle} • Room: ${activeRoom.id}`;
     if (activeRoom.avatar) {
       gcAvatarImg.src = activeRoom.avatar;
       gcAvatarImg.classList.remove("hidden");
@@ -725,10 +887,30 @@
       dmLimitBanner.classList.add("hidden");
       return;
     }
+    const peerHandle = activeRoom.peerHandle || "";
+    if (blocked.includes(peerHandle)) {
+      dmLimitBanner.classList.remove("hidden");
+      dmLimitBanner.classList.add("locked");
+      dmLimitBanner.textContent = `@${peerHandle} is blocked`;
+      return;
+    }
+    if (isLinkedHandle(peerHandle)) {
+      dmLimitBanner.classList.add("hidden");
+      return;
+    }
     const used = dmLimits[activeRoom.id] || 0;
+    const isIncoming = linkRequests.incoming.includes(peerHandle);
     dmLimitBanner.classList.remove("hidden");
-    dmLimitBanner.classList.toggle("locked", used >= 20);
-    dmLimitBanner.textContent = used >= 20 ? "Direct message limit reached" : `DM messages used: ${used}/20`;
+    dmLimitBanner.classList.toggle("locked", used >= DM_REQUEST_LIMIT);
+    dmLimitBanner.innerHTML = isIncoming
+      ? `<span>@${escapeHTML(peerHandle)} sent a link request (${used}/${DM_REQUEST_LIMIT} preview msgs)</span><button type="button" class="mini-pill-btn" id="accept-dm-link-btn">Accept Link</button>`
+      : `<span>Link request preview: ${used}/${DM_REQUEST_LIMIT} messages before accept</span><button type="button" class="mini-pill-btn" id="send-dm-link-btn">Request Link</button>`;
+
+    const acceptBtn = $("accept-dm-link-btn");
+    if (acceptBtn) acceptBtn.addEventListener("click", () => acceptLinkRequest(peerHandle));
+
+    const reqBtn = $("send-dm-link-btn");
+    if (reqBtn) reqBtn.addEventListener("click", () => sendLinkRequest(peerHandle));
   }
 
   // SHARE INVITE (2h expiry)
@@ -954,6 +1136,25 @@
   function sendTextMessage() {
     const text = msgInput.value.trim();
     if (!text || !activeRoom) return;
+
+    if (activeRoom.type === "dm") {
+      const peerHandle = activeRoom.peerHandle || "";
+      if (blocked.includes(peerHandle)) {
+        updateDmLimitBanner();
+        return showToast(`@${peerHandle} is blocked`);
+      }
+      if (!isLinkedHandle(peerHandle)) {
+        const used = dmLimits[activeRoom.id] || 0;
+        if (used >= DM_REQUEST_LIMIT) {
+          updateDmLimitBanner();
+          return showToast("2-message request limit reached — accept link to continue");
+        }
+        dmLimits[activeRoom.id] = used + 1;
+        saveJSON(STORAGE.DM_LIMITS, dmLimits);
+        updateDmLimitBanner();
+      }
+    }
+
     const msg = {
       id: `m-${Date.now()}`,
       sender: profile.username,
@@ -1051,6 +1252,20 @@
         if (e.target.dataset.delStk) return;
         const s = stickers.find((x) => x.id === tile.dataset.sendStk);
         if (!s || !activeRoom) return;
+        if (activeRoom.type === "dm") {
+          const peerHandle = activeRoom.peerHandle || "";
+          if (blocked.includes(peerHandle)) return showToast(`@${peerHandle} is blocked`);
+          if (!isLinkedHandle(peerHandle)) {
+            const used = dmLimits[activeRoom.id] || 0;
+            if (used >= DM_REQUEST_LIMIT) {
+              updateDmLimitBanner();
+              return showToast("2-message request limit reached — accept link to continue");
+            }
+            dmLimits[activeRoom.id] = used + 1;
+            saveJSON(STORAGE.DM_LIMITS, dmLimits);
+            updateDmLimitBanner();
+          }
+        }
         const msg = {
           id: `stkmsg-${Date.now()}`,
           sender: profile.username,
@@ -1350,14 +1565,71 @@
     showToast("Reply sent");
   });
 
-  // SETTINGS LISTS
+  // SETTINGS HUB (Block / Unlink / Live Stats / Guides)
+  if (blockHandleBtn) {
+    blockHandleBtn.addEventListener("click", () => {
+      const val = blockHandleInput.value.trim();
+      if (!val) return showToast("Enter a @handle to block");
+      blockHandle(val);
+      blockHandleInput.value = "";
+    });
+  }
+
+  document.querySelectorAll(".accordion-head").forEach((head) => {
+    head.addEventListener("click", () => {
+      const target = $(head.dataset.acc);
+      if (!target) return;
+      const isHidden = target.classList.toggle("hidden");
+      head.classList.toggle("open", !isHidden);
+    });
+  });
+
   function renderSettingsLists() {
+    if (statFriends) statFriends.textContent = friends.length;
+    if (statBlocked) statBlocked.textContent = blocked.length;
+    if (statRooms) statRooms.textContent = rooms.filter((r) => r.type === "room").length;
+
     friendsListBox.innerHTML = friends.length
-      ? friends.map((f) => `<div class="member-row"><span>${escapeHTML(f)}</span></div>`).join("")
-      : `<div class="status-text">No friends added yet.</div>`;
+      ? friends.map((f) => `
+          <div class="member-row">
+            <span><strong>@${escapeHTML(f)}</strong></span>
+            <div style="display:flex;gap:5px;">
+              <button type="button" class="mini-pill-btn" data-friend-dm="${escapeHTML(f)}">DM</button>
+              <button type="button" class="mini-pill-btn" data-friend-unlink="${escapeHTML(f)}">Unlink</button>
+              <button type="button" class="mini-pill-btn danger" data-friend-block="${escapeHTML(f)}">Block</button>
+            </div>
+          </div>
+        `).join("")
+      : `<div class="status-text">No linked people yet. Search @handle on Home to link.</div>`;
+
+    friendsListBox.querySelectorAll("[data-friend-dm]").forEach((btn) => {
+      btn.addEventListener("click", () => openOrCreateDM(btn.dataset.friendDm));
+    });
+    friendsListBox.querySelectorAll("[data-friend-unlink]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.friendUnlink;
+        friends = friends.filter((x) => x !== target);
+        saveJSON(STORAGE.FRIENDS, friends);
+        renderSettingsLists();
+        showToast(`Unlinked @${target}`);
+      });
+    });
+    friendsListBox.querySelectorAll("[data-friend-block]").forEach((btn) => {
+      btn.addEventListener("click", () => blockHandle(btn.dataset.friendBlock));
+    });
+
     blockedListBox.innerHTML = blocked.length
-      ? blocked.map((b) => `<div class="member-row"><span>${escapeHTML(b)}</span></div>`).join("")
+      ? blocked.map((b) => `
+          <div class="member-row">
+            <span><strong>@${escapeHTML(b)}</strong></span>
+            <button type="button" class="mini-pill-btn" data-unblock="${escapeHTML(b)}">Unblock</button>
+          </div>
+        `).join("")
       : `<div class="status-text">No blocked accounts.</div>`;
+
+    blockedListBox.querySelectorAll("[data-unblock]").forEach((btn) => {
+      btn.addEventListener("click", () => unblockHandle(btn.dataset.unblock));
+    });
   }
 
   // PEERJS
@@ -1365,12 +1637,13 @@
     if (typeof Peer === "undefined") return;
     try {
       if (peer) peer.destroy();
-      const id = isHost ? `loopy-${roomId.toLowerCase()}` : undefined;
+      const safeId = roomId.toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+      const id = isHost ? `loopy-${safeId}` : undefined;
       peer = new Peer(id);
       peer.on("connection", (conn) => setupConn(conn));
       if (!isHost) {
         peer.on("open", () => {
-          const conn = peer.connect(`loopy-${roomId.toLowerCase()}`);
+          const conn = peer.connect(`loopy-${safeId}`);
           setupConn(conn);
         });
       }
