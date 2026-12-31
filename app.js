@@ -1,4 +1,4 @@
-/* Loopy v1.9.3 — Watch, DMs, Mailbox Link Requests, Duration Sync & APK-Friendly Moment Save */
+/* Loopy v1.9.4 — Watch, Mailbox DMs, Accept Notifications, Duration Sync & APK-Friendly Moment Save */
 (() => {
   "use strict";
 
@@ -274,6 +274,37 @@
     return friends.includes(h);
   }
 
+  // USER MAILBOX HELPER (USED BY LINK REQUESTS, ACCEPT NOTIFICATIONS & DMS)
+  function sendToUserInbox(targetHandle, payload) {
+    if (typeof Peer === "undefined") return;
+    const clean = normalizeHandle(targetHandle);
+    if (!clean) return;
+    try {
+      const targetId = `loopy-inbox-${clean.replace(/[^a-z0-9_-]/g, "-")}`;
+      const sendViaPeer = (activePeer, ownsPeer) => {
+        const conn = activePeer.connect(targetId);
+        conn.on("open", () => {
+          conn.send(payload);
+          setTimeout(() => {
+            try { conn.close(); } catch {}
+            if (ownsPeer) { try { activePeer.destroy(); } catch {} }
+          }, 600);
+        });
+        conn.on("error", () => {
+          if (ownsPeer) { try { activePeer.destroy(); } catch {} }
+        });
+      };
+
+      if (inboxPeer && inboxPeer.open) {
+        sendViaPeer(inboxPeer, false);
+      } else {
+        const tempPeer = new Peer();
+        tempPeer.on("open", () => sendViaPeer(tempPeer, true));
+        tempPeer.on("error", () => { try { tempPeer.destroy(); } catch {} });
+      }
+    } catch {}
+  }
+
   // LINK REQUESTS & BLOCKING
   function renderRequestBanner() {
     const inc = linkRequests.incoming || [];
@@ -292,11 +323,12 @@
   }
   function acceptLinkRequest(handle) {
     const clean = normalizeHandle(handle);
-    if (!clean) return;
+    if (!clean || !profile) return;
     linkRequests.incoming = linkRequests.incoming.filter((h) => h !== clean);
     saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
     addFriendHandle(clean);
     renderRequestBanner();
+    sendToUserInbox(clean, { type: "link_accepted", from: profile.handle, to: clean });
     if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === clean) updateDmLimitBanner();
   }
   function declineLinkRequest(handle) {
@@ -315,33 +347,7 @@
     }
     const payload = { type: "link_request", from: profile.handle, to: clean };
     broadcast(payload);
-
-    if (typeof Peer !== "undefined") {
-      try {
-        const targetId = `loopy-inbox-${clean.replace(/[^a-z0-9_-]/g, "-")}`;
-        const sendViaPeer = (activePeer, ownsPeer) => {
-          const conn = activePeer.connect(targetId);
-          conn.on("open", () => {
-            conn.send(payload);
-            setTimeout(() => {
-              try { conn.close(); } catch {}
-              if (ownsPeer) { try { activePeer.destroy(); } catch {} }
-            }, 600);
-          });
-          conn.on("error", () => {
-            if (ownsPeer) { try { activePeer.destroy(); } catch {} }
-          });
-        };
-
-        if (inboxPeer && inboxPeer.open) {
-          sendViaPeer(inboxPeer, false);
-        } else {
-          const tempPeer = new Peer();
-          tempPeer.on("open", () => sendViaPeer(tempPeer, true));
-          tempPeer.on("error", () => { try { tempPeer.destroy(); } catch {} });
-        }
-      } catch {}
-    }
+    sendToUserInbox(clean, payload);
     showToast(`Link request sent to @${clean}`);
   }
   function blockHandle(raw) {
@@ -524,7 +530,8 @@
     isHost = !isDM && activeRoom.owner === profile.handle;
     syncNowBtn.classList.toggle("hidden", isHost); ownerSettingsBlock.classList.toggle("hidden", isDM || !isHost);
     toggleAdminsAccept.checked = activeRoom.adminsCanAccept !== false; syncStatusLine.classList.add("hidden");
-    updateDmLimitBanner(); renderPinnedBar(); renderMessages(); renderMembersDrawer(); initPeer(activeRoom.id);
+    updateDmLimitBanner(); renderPinnedBar(); renderMessages(); renderMembersDrawer();
+    if (!isDM) initPeer(activeRoom.id);
   }
   backToHomeBtn.addEventListener("click", () => { closeRoomDrawers(); showScreen(homeScreen); renderAllHome(); });
   leaveGcBtn.addEventListener("click", () => { closeRoomDrawers(); showScreen(homeScreen); renderAllHome(); });
@@ -629,19 +636,60 @@
     chatFeed.querySelectorAll("[data-save-stk]").forEach((b) => b.addEventListener("click", () => { const t = activeRoom.messages.find((x) => x.id === b.dataset.saveStk); if (t && t.data) { stickers.unshift({ id: `stk-${Date.now()}`, data: t.data }); saveJSON(STORAGE.STICKERS, stickers); b.textContent = "Saved"; b.classList.add("saved"); renderStickers(); } }));
     chatFeed.querySelectorAll("[data-join-invite]").forEach((b) => b.addEventListener("click", () => openRoom(b.dataset.joinInvite)));
   }
+
   function sendTextMessage() {
-    const text = msgInput.value.trim(); if (!text || !activeRoom) return;
+    const text = msgInput.value.trim();
+    if (!text || !activeRoom) return;
+
     if (activeRoom.type === "dm") {
       const peerHandle = activeRoom.peerHandle || "";
-      if (blocked.includes(peerHandle)) { updateDmLimitBanner(); return showToast(`@${peerHandle} is blocked`); }
+      if (blocked.includes(peerHandle)) {
+        updateDmLimitBanner();
+        return showToast(`@${peerHandle} is blocked`);
+      }
       if (!isLinkedHandle(peerHandle)) {
         const used = dmLimits[activeRoom.id] || 0;
-        if (used >= DM_REQUEST_LIMIT) { updateDmLimitBanner(); return showToast("2-message request limit reached — accept link to continue"); }
-        dmLimits[activeRoom.id] = used + 1; saveJSON(STORAGE.DM_LIMITS, dmLimits); updateDmLimitBanner();
+        if (used >= DM_REQUEST_LIMIT) {
+          updateDmLimitBanner();
+          return showToast("2-message request limit reached — accept link to continue");
+        }
+        dmLimits[activeRoom.id] = used + 1;
+        saveJSON(STORAGE.DM_LIMITS, dmLimits);
+        updateDmLimitBanner();
       }
+
+      const msg = {
+        id: `m-${Date.now()}`,
+        sender: profile.username,
+        senderHandle: profile.handle,
+        role: "member",
+        type: "text",
+        text,
+        time: nowTime()
+      };
+      msgInput.value = "";
+      pushMessage(msg);
+      sendToUserInbox(peerHandle, {
+        type: "dm_chat",
+        from: profile.handle,
+        to: peerHandle,
+        roomId: activeRoom.id,
+        payload: msg
+      });
+      return;
     }
-    const msg = { id: `m-${Date.now()}`, sender: profile.username, role: isHost ? "owner" : "member", type: "text", text, time: nowTime() };
-    msgInput.value = ""; pushMessage(msg); broadcast({ type: "chat", payload: msg });
+
+    const msg = {
+      id: `m-${Date.now()}`,
+      sender: profile.username,
+      role: isHost ? "owner" : "member",
+      type: "text",
+      text,
+      time: nowTime()
+    };
+    msgInput.value = "";
+    pushMessage(msg);
+    broadcast({ type: "chat", payload: msg });
   }
   sendBtn.addEventListener("click", sendTextMessage);
   msgInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendTextMessage(); });
@@ -662,7 +710,7 @@
   saveCreatedStickerBtn.addEventListener("click", () => { stickers.unshift({ id: `stk-${Date.now()}`, data: stickerCanvas.toDataURL("image/png") }); saveJSON(STORAGE.STICKERS, stickers); stickerCaptionInput.value = ""; creatorImageData = ""; stickerCreator.classList.add("hidden"); renderStickers(); showToast("Sticker saved"); });
   function renderStickers() {
     stickerGrid.innerHTML = stickers.length ? stickers.map((s) => `<div class="sticker-tile" data-send-stk="${escapeHTML(s.id)}"><img src="${s.data}" alt="Sticker" /><button type="button" class="sticker-del" data-del-stk="${escapeHTML(s.id)}">✕</button></div>`).join("") : `<div style="grid-column:1/-1;font-size:12px;color:var(--text-muted);text-align:center;padding:12px;">No stickers yet. Tap Create.</div>`;
-    stickerGrid.querySelectorAll("[data-send-stk]").forEach((tile) => tile.addEventListener("click", (e) => { if (e.target.dataset.delStk) return; const s = stickers.find((x) => x.id === tile.dataset.sendStk); if (!s || !activeRoom) return; const msg = { id: `stkmsg-${Date.now()}`, sender: profile.username, role: isHost ? "owner" : "member", type: "sticker", data: s.data, time: nowTime() }; pushMessage(msg); broadcast({ type: "chat", payload: msg }); stickerDrawer.classList.add("hidden"); }));
+    stickerGrid.querySelectorAll("[data-send-stk]").forEach((tile) => tile.addEventListener("click", (e) => { if (e.target.dataset.delStk) return; const s = stickers.find((x) => x.id === tile.dataset.sendStk); if (!s || !activeRoom) return; const msg = { id: `stkmsg-${Date.now()}`, sender: profile.username, role: isHost ? "owner" : "member", type: "sticker", data: s.data, time: nowTime() }; pushMessage(msg); if (activeRoom.type === "dm") sendToUserInbox(activeRoom.peerHandle, { type: "dm_chat", from: profile.handle, to: activeRoom.peerHandle, roomId: activeRoom.id, payload: msg }); else broadcast({ type: "chat", payload: msg }); stickerDrawer.classList.add("hidden"); }));
     stickerGrid.querySelectorAll("[data-del-stk]").forEach((btn) => btn.addEventListener("click", (e) => { e.stopPropagation(); stickers = stickers.filter((x) => x.id !== btn.dataset.delStk); saveJSON(STORAGE.STICKERS, stickers); renderStickers(); }));
   }
 
@@ -841,14 +889,76 @@
   }
   function setupConn(conn) { connections.set(conn.peer, conn); conn.on("data", (d) => handlePeerData(d)); conn.on("close", () => connections.delete(conn.peer)); }
   function broadcast(data) { connections.forEach((c) => { if (c.open) c.send(data); }); }
+
   function handlePeerData(data) {
     if (!data || !data.type) return;
-    if (data.type === "chat" && data.payload) pushMessage(data.payload);
-    else if (data.type === "link_request" && data.from && profile && data.to === profile.handle && !blocked.includes(data.from)) {
-      if (!linkRequests.incoming.includes(data.from)) { linkRequests.incoming.unshift(data.from); saveJSON(STORAGE.LINK_REQUESTS, linkRequests); renderRequestBanner(); renderSettingsLists(); }
-    } else if (data.type === "typing") { typingIndicator.textContent = `${data.sender} is typing...`; typingIndicator.classList.remove("hidden"); clearTimeout(typingTimeout); typingTimeout = setTimeout(() => typingIndicator.classList.add("hidden"), 1800); }
-    else if ((data.type === "sync" || data.type === "media_meta") && !isHost) { hostTime = data.time || hostTime; hostDuration = data.duration || hostDuration; }
-    else if (data.type === "ready" && activeRoom) { const m = activeRoom.members.find((x) => x.handle === data.handle); if (m) m.ready = data.ready; renderMembersDrawer(); }
+
+    if (data.type === "chat" && data.payload) {
+      pushMessage(data.payload);
+    } else if (data.type === "dm_chat" && data.payload && profile && data.to === profile.handle) {
+      const senderHandle = normalizeHandle(data.from);
+      if (blocked.includes(senderHandle)) return;
+      const targetRoomId = dmRoomId(profile.handle, senderHandle);
+      let dm = rooms.find((r) => r.id === targetRoomId);
+      if (!dm) {
+        dm = {
+          id: targetRoomId,
+          name: `@${senderHandle}`,
+          type: "dm",
+          peerHandle: senderHandle,
+          avatar: "",
+          owner: profile.handle,
+          admins: [],
+          adminsCanAccept: false,
+          members: [
+            { handle: profile.handle, name: profile.username, role: "member", ready: false },
+            { handle: senderHandle, name: `@${senderHandle}`, role: "member", ready: false }
+          ],
+          requests: [],
+          messages: [],
+          pinned: null,
+          lastTime: data.payload.time || nowTime()
+        };
+        rooms.unshift(dm);
+      }
+      dm.messages.push(data.payload);
+      dm.lastTime = data.payload.time || nowTime();
+      saveJSON(STORAGE.ROOMS, rooms);
+      if (activeRoom && activeRoom.id === targetRoomId) {
+        renderMessages();
+        chatFeed.scrollTop = chatFeed.scrollHeight;
+      } else {
+        renderAllHome();
+        showToast(`New DM from @${senderHandle}`);
+      }
+    } else if (data.type === "link_request" && data.from && profile && data.to === profile.handle && !blocked.includes(data.from)) {
+      if (!linkRequests.incoming.includes(data.from)) {
+        linkRequests.incoming.unshift(data.from);
+        saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
+        renderRequestBanner();
+        renderSettingsLists();
+        showToast(`Link request from @${data.from}`);
+      }
+    } else if (data.type === "link_accepted" && data.from && profile && data.to === profile.handle) {
+      addFriendHandle(data.from);
+      renderSettingsLists();
+      if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === data.from) {
+        updateDmLimitBanner();
+      }
+      showToast(`@${data.from} accepted your link request!`);
+    } else if (data.type === "typing") {
+      typingIndicator.textContent = `${data.sender} is typing...`;
+      typingIndicator.classList.remove("hidden");
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => typingIndicator.classList.add("hidden"), 1800);
+    } else if ((data.type === "sync" || data.type === "media_meta") && !isHost) {
+      hostTime = data.time || hostTime;
+      hostDuration = data.duration || hostDuration;
+    } else if (data.type === "ready" && activeRoom) {
+      const m = activeRoom.members.find((x) => x.handle === data.handle);
+      if (m) m.ready = data.ready;
+      renderMembersDrawer();
+    }
   }
 
   // BOOT
