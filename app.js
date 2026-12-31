@@ -1,4 +1,4 @@
-/* Loopy v1.9.5 — Typing Indicators, Notification Permission, Request Sent State & Mailbox DMs */
+/* Loopy v1.9.6 — IndexedDB Storage, Image Compression, Mailbox DMs, Typing, Notifications & Auto-Reconnect */
 (() => {
   "use strict";
 
@@ -228,11 +228,81 @@
   let holdTriggered = false;
   let suppressNextTap = false;
 
+  // SANDBOXED ON-DEVICE DATABASE (IndexedDB — stays inside app, never touches Files/Gallery)
+  const DB_NAME = "loopy_db_v1";
+  const DB_STORE = "kv";
+  let idbPromise = null;
+
+  function openDB() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch {
+        resolve(null);
+      }
+    });
+    return idbPromise;
+  }
+
+  async function dbGet(key, fallback) {
+    const db = await openDB();
+    if (!db) return loadJSON(key, fallback);
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(key);
+        req.onsuccess = () => resolve(req.result !== undefined ? req.result : loadJSON(key, fallback));
+        req.onerror = () => resolve(loadJSON(key, fallback));
+      } catch {
+        resolve(loadJSON(key, fallback));
+      }
+    });
+  }
+
+  async function dbSet(key, val) {
+    const db = await openDB();
+    if (!db) { saveJSON(key, val); return; }
+    try {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put(val, key);
+    } catch {}
+  }
+
+  const HEAVY_KEYS = new Set([STORAGE.ROOMS, STORAGE.STICKERS, STORAGE.STORIES]);
+
   function loadJSON(key, fallback) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
   }
   function saveJSON(key, val) {
+    if (HEAVY_KEYS.has(key)) {
+      dbSet(key, val);
+      return;
+    }
     try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+  }
+  function compressImage(dataUrl, maxWidth = 720, quality = 0.72) {
+    return new Promise((resolve) => {
+      if (!dataUrl || !dataUrl.startsWith("data:image/")) return resolve(dataUrl);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round((img.width || maxWidth) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || maxWidth) * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
   }
   function genCode(prefix = "LOOP") {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -419,7 +489,10 @@
   regenKeyBtn.addEventListener("click", refreshGeneratedKey);
   acceptKeyBtn.addEventListener("click", () => setKeyAccepted(!pendingKeyAccepted));
   passwordInput.addEventListener("input", () => { if (passwordInput.value.trim() && pendingKeyAccepted) setKeyAccepted(false); });
-  setupAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], (d) => { pendingAvatarData = d; setupAvatarPreview.src = d; setupAvatarPreview.classList.remove("hidden"); setupAvatarPlaceholder.classList.add("hidden"); }));
+  setupAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    pendingAvatarData = await compressImage(d, 360, 0.78);
+    setupAvatarPreview.src = pendingAvatarData; setupAvatarPreview.classList.remove("hidden"); setupAvatarPlaceholder.classList.add("hidden");
+  }));
 
   finishSetupBtn.addEventListener("click", () => {
     const username = usernameInput.value.trim();
@@ -455,7 +528,11 @@
     if (profile.avatar) { [homeUserAvatar, settingsAvatarImg].forEach((img) => { img.src = profile.avatar; img.classList.remove("hidden"); }); [homeUserInitial, settingsAvatarInitial].forEach((el) => el.classList.add("hidden")); }
     else { [homeUserAvatar, settingsAvatarImg].forEach((img) => img.classList.add("hidden")); [homeUserInitial, settingsAvatarInitial].forEach((el) => el.classList.remove("hidden")); }
   }
-  function updateAvatar(dataUrl) { if (!profile) return; profile.avatar = dataUrl; accounts[profile.handle] = profile; saveJSON(STORAGE.ACCOUNTS, accounts); saveJSON(STORAGE.PROFILE, profile); syncProfileUI(); renderStories(); }
+  async function updateAvatar(dataUrl) {
+    if (!profile) return;
+    profile.avatar = await compressImage(dataUrl, 360, 0.78);
+    accounts[profile.handle] = profile; saveJSON(STORAGE.ACCOUNTS, accounts); saveJSON(STORAGE.PROFILE, profile); syncProfileUI(); renderStories();
+  }
   homeAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
   settingsAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
 
@@ -534,7 +611,10 @@
   function openCreateRoomModal() { pendingRoomPicData = ""; roomPicPreview.classList.add("hidden"); roomPicPlaceholder.classList.remove("hidden"); newRoomName.value = ""; createRoomModal.classList.remove("hidden"); }
   closeCreateModal.addEventListener("click", () => createRoomModal.classList.add("hidden"));
   closeJoinModal.addEventListener("click", () => joinRoomModal.classList.add("hidden"));
-  roomPicInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], (d) => { pendingRoomPicData = d; roomPicPreview.src = d; roomPicPreview.classList.remove("hidden"); roomPicPlaceholder.classList.add("hidden"); }));
+  roomPicInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    pendingRoomPicData = await compressImage(d, 480, 0.75);
+    roomPicPreview.src = pendingRoomPicData; roomPicPreview.classList.remove("hidden"); roomPicPlaceholder.classList.add("hidden");
+  }));
   confirmCreateRoom.addEventListener("click", () => {
     const name = newRoomName.value.trim() || "Watch Room"; const id = genCode("LOOP");
     rooms.unshift({ id, name, type: "room", avatar: pendingRoomPicData || "", owner: profile.handle, admins: [profile.handle], adminsCanAccept: true, members: [{ handle: profile.handle, name: profile.username, role: "owner", ready: false }], requests: [], messages: [{ id: `sys-${Date.now()}`, sender: "System", role: "system", text: `Room created. Key: ${id}`, time: nowTime(), type: "system" }], pinned: null, lastTime: nowTime() });
@@ -572,7 +652,10 @@
   closeMembersBtn.addEventListener("click", () => membersDrawer.classList.add("hidden"));
   roomMenuBtn.addEventListener("click", () => { membersDrawer.classList.add("hidden"); roomMenuDrawer.classList.toggle("hidden"); renderMembersDrawer(); });
   closeRoomMenuBtn.addEventListener("click", () => roomMenuDrawer.classList.add("hidden"));
-  roomAvatarChangeInput.addEventListener("change", (e) => { if (!activeRoom || activeRoom.type === "dm") return; readFileAsDataURL(e.target.files[0], (d) => { activeRoom.avatar = d; gcAvatarImg.src = d; gcAvatarImg.classList.remove("hidden"); gcAvatar.classList.add("hidden"); saveJSON(STORAGE.ROOMS, rooms); renderAllHome(); }); });
+  roomAvatarChangeInput.addEventListener("change", (e) => { if (!activeRoom || activeRoom.type === "dm") return; readFileAsDataURL(e.target.files[0], async (d) => {
+    activeRoom.avatar = await compressImage(d, 480, 0.75);
+    gcAvatarImg.src = activeRoom.avatar; gcAvatarImg.classList.remove("hidden"); gcAvatar.classList.add("hidden"); saveJSON(STORAGE.ROOMS, rooms); renderAllHome();
+  }); });
   toggleAdminsAccept.addEventListener("change", () => { if (activeRoom && isHost) { activeRoom.adminsCanAccept = toggleAdminsAccept.checked; saveJSON(STORAGE.ROOMS, rooms); } });
 
   function renderMembersDrawer() {
@@ -747,7 +830,10 @@
   closeStickerBtn.addEventListener("click", () => stickerDrawer.classList.add("hidden"));
   stickerStudioToggle.addEventListener("click", () => stickerCreator.classList.toggle("hidden"));
   cancelCreatorBtn.addEventListener("click", () => stickerCreator.classList.add("hidden"));
-  stickerFileInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], (d) => { creatorImageData = d; drawStickerPreview(); }));
+  stickerFileInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    creatorImageData = await compressImage(d, 512, 0.8);
+    drawStickerPreview();
+  }));
   stickerCaptionInput.addEventListener("input", drawStickerPreview);
   function drawStickerPreview() {
     const ctx = stickerCanvas.getContext("2d"); ctx.clearRect(0, 0, 256, 256);
@@ -784,7 +870,10 @@
   function openStoryCreator() { draftStoryImg = ""; draftStoryStickers = []; storyStageImg.classList.add("hidden"); storyCaptionInput.value = ""; storyStageCaption.textContent = ""; storyStageStickers.innerHTML = ""; storyStage.style.background = draftStoryBg; renderStoryStickerTray(); storyCreatorModal.classList.remove("hidden"); }
   storyMineAddBtn.addEventListener("click", openStoryCreator); openStoryCreatorBtn.addEventListener("click", openStoryCreator); closeStoryCreator.addEventListener("click", () => storyCreatorModal.classList.add("hidden"));
   document.querySelectorAll(".story-bg-dot").forEach((dot) => dot.addEventListener("click", () => { document.querySelectorAll(".story-bg-dot").forEach((d) => d.classList.remove("active")); dot.classList.add("active"); draftStoryBg = dot.dataset.bg; storyStage.style.background = draftStoryBg; }));
-  storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], (d) => { draftStoryImg = d; storyStageImg.src = d; storyStageImg.classList.remove("hidden"); }));
+  storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    draftStoryImg = await compressImage(d, 720, 0.72);
+    storyStageImg.src = draftStoryImg; storyStageImg.classList.remove("hidden");
+  }));
   storyCaptionInput.addEventListener("input", () => { storyStageCaption.textContent = storyCaptionInput.value; });
   function renderStoryStickerTray() {
     const chips = ["Hype", "Watch", "LOL", "Loopy"];
@@ -938,6 +1027,12 @@
   function setupConn(conn) { connections.set(conn.peer, conn); conn.on("data", (d) => handlePeerData(d)); conn.on("close", () => connections.delete(conn.peer)); }
   function broadcast(data) { connections.forEach((c) => { if (c.open) c.send(data); }); }
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && profile && (!inboxPeer || inboxPeer.disconnected || inboxPeer.destroyed)) {
+      initInboxPeer();
+    }
+  });
+
   function showTypingBanner(senderName) {
     typingIndicator.textContent = `${senderName} is typing...`;
     typingIndicator.classList.remove("hidden");
@@ -1028,7 +1123,21 @@
   }
 
   // BOOT
-  applyTheme(); refreshGeneratedKey();
-  if (profile) { ensureSeedRooms(); syncProfileUI(); initInboxPeer(); requestNotificationPermission(); showScreen(homeScreen); renderAllHome(); }
-  else { showScreen(setupScreen); }
+  (async () => {
+    rooms = await dbGet(STORAGE.ROOMS, rooms);
+    stickers = await dbGet(STORAGE.STICKERS, stickers);
+    stories = await dbGet(STORAGE.STORIES, stories);
+    applyTheme();
+    refreshGeneratedKey();
+    if (profile) {
+      ensureSeedRooms();
+      syncProfileUI();
+      initInboxPeer();
+      requestNotificationPermission();
+      showScreen(homeScreen);
+      renderAllHome();
+    } else {
+      showScreen(setupScreen);
+    }
+  })();
 })();
