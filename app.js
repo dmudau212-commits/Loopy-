@@ -1,4 +1,4 @@
-/* Loopy v1.9.2 — Watch, DMs, Link Requests, Duration Sync & APK-Friendly Moment Save */
+/* Loopy v1.9.3 — Watch, DMs, Mailbox Link Requests, Duration Sync & APK-Friendly Moment Save */
 (() => {
   "use strict";
 
@@ -207,6 +207,7 @@
 
   // PeerJS & Sync
   let peer = null;
+  let inboxPeer = null;
   let connections = new Map();
   let isHost = false;
   let hostTime = 0;
@@ -308,8 +309,39 @@
   function sendLinkRequest(handle) {
     const clean = normalizeHandle(handle);
     if (!clean || !profile || clean === profile.handle || blocked.includes(clean)) return;
-    if (!linkRequests.outgoing.includes(clean)) { linkRequests.outgoing.push(clean); saveJSON(STORAGE.LINK_REQUESTS, linkRequests); }
-    broadcast({ type: "link_request", from: profile.handle, to: clean });
+    if (!linkRequests.outgoing.includes(clean)) {
+      linkRequests.outgoing.push(clean);
+      saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
+    }
+    const payload = { type: "link_request", from: profile.handle, to: clean };
+    broadcast(payload);
+
+    if (typeof Peer !== "undefined") {
+      try {
+        const targetId = `loopy-inbox-${clean.replace(/[^a-z0-9_-]/g, "-")}`;
+        const sendViaPeer = (activePeer, ownsPeer) => {
+          const conn = activePeer.connect(targetId);
+          conn.on("open", () => {
+            conn.send(payload);
+            setTimeout(() => {
+              try { conn.close(); } catch {}
+              if (ownsPeer) { try { activePeer.destroy(); } catch {} }
+            }, 600);
+          });
+          conn.on("error", () => {
+            if (ownsPeer) { try { activePeer.destroy(); } catch {} }
+          });
+        };
+
+        if (inboxPeer && inboxPeer.open) {
+          sendViaPeer(inboxPeer, false);
+        } else {
+          const tempPeer = new Peer();
+          tempPeer.on("open", () => sendViaPeer(tempPeer, true));
+          tempPeer.on("error", () => { try { tempPeer.destroy(); } catch {} });
+        }
+      } catch {}
+    }
     showToast(`Link request sent to @${clean}`);
   }
   function blockHandle(raw) {
@@ -373,7 +405,7 @@
       profile = { username, handle, key: keyVal, password, avatar: pendingAvatarData || "", createdAt: Date.now() };
     }
     accounts[handle] = profile; saveJSON(STORAGE.ACCOUNTS, accounts); saveJSON(STORAGE.PROFILE, profile);
-    ensureSeedRooms(); syncProfileUI(); showScreen(homeScreen); renderAllHome();
+    ensureSeedRooms(); syncProfileUI(); initInboxPeer(); showScreen(homeScreen); renderAllHome();
   });
 
   function ensureSeedRooms() {
@@ -409,7 +441,14 @@
   newRoomQuickBtn.addEventListener("click", openCreateRoomModal); createRoomBtn.addEventListener("click", openCreateRoomModal);
   menuJoinCodeBtn.addEventListener("click", () => { homeMenuDrawer.classList.add("hidden"); joinRoomModal.classList.remove("hidden"); });
   joinRoomBtn.addEventListener("click", () => joinRoomModal.classList.remove("hidden"));
-  menuResetProfileBtn.addEventListener("click", () => { homeMenuDrawer.classList.add("hidden"); localStorage.removeItem(STORAGE.PROFILE); profile = null; refreshGeneratedKey(); showScreen(setupScreen); });
+  menuResetProfileBtn.addEventListener("click", () => {
+    homeMenuDrawer.classList.add("hidden");
+    localStorage.removeItem(STORAGE.PROFILE);
+    profile = null;
+    if (inboxPeer) { try { inboxPeer.destroy(); } catch {} inboxPeer = null; }
+    refreshGeneratedKey();
+    showScreen(setupScreen);
+  });
 
   // SEARCH & DM
   oculonBar.addEventListener("click", () => {
@@ -780,6 +819,15 @@
   }
 
   // PEERJS
+  function initInboxPeer() {
+    if (typeof Peer === "undefined" || !profile) return;
+    try {
+      if (inboxPeer) inboxPeer.destroy();
+      const safeHandle = normalizeHandle(profile.handle).replace(/[^a-z0-9_-]/g, "-");
+      inboxPeer = new Peer(`loopy-inbox-${safeHandle}`);
+      inboxPeer.on("connection", (conn) => setupConn(conn));
+    } catch {}
+  }
   function initPeer(roomId) {
     if (typeof Peer === "undefined") return;
     try {
@@ -805,6 +853,6 @@
 
   // BOOT
   applyTheme(); refreshGeneratedKey();
-  if (profile) { ensureSeedRooms(); syncProfileUI(); showScreen(homeScreen); renderAllHome(); }
+  if (profile) { ensureSeedRooms(); syncProfileUI(); initInboxPeer(); showScreen(homeScreen); renderAllHome(); }
   else { showScreen(setupScreen); }
 })();
