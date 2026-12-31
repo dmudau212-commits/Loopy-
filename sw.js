@@ -1,9 +1,9 @@
-const CACHE_NAME = "loopy-v1.8.0";
+const CACHE_NAME = "loopy-v1.9.2";
 const ASSETS = [
   "./",
   "./index.html",
-  "./style.css?v=1.8.0",
-  "./app.js?v=1.8.0",
+  "./style.css?v=1.9.2",
+  "./app.js?v=1.9.2",
   "./manifest.json"
 ];
 
