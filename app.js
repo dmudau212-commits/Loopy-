@@ -1,4 +1,4 @@
-/* Loopy v1.9.4 — Watch, Mailbox DMs, Accept Notifications, Duration Sync & APK-Friendly Moment Save */
+/* Loopy v1.9.5 — Typing Indicators, Notification Permission, Request Sent State & Mailbox DMs */
 (() => {
   "use strict";
 
@@ -273,8 +273,29 @@
   function isLinkedHandle(h) {
     return friends.includes(h);
   }
+  function isOutgoingRequest(h) {
+    return (linkRequests.outgoing || []).includes(h);
+  }
 
-  // USER MAILBOX HELPER (USED BY LINK REQUESTS, ACCEPT NOTIFICATIONS & DMS)
+  // NOTIFICATIONS
+  function requestNotificationPermission() {
+    if (!("Notification" in window)) return;
+    if (Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+  }
+  function fireNotification(title, body) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      new Notification(title, {
+        body,
+        icon: "https://placehold.co/192x192/00a884/061014/png?text=L",
+        badge: "https://placehold.co/192x192/00a884/061014/png?text=L"
+      });
+    } catch {}
+  }
+
+  // USER MAILBOX HELPER (USED BY LINK REQUESTS, ACCEPT NOTIFICATIONS, TYPING & DMS)
   function sendToUserInbox(targetHandle, payload) {
     if (typeof Peer === "undefined") return;
     const clean = normalizeHandle(targetHandle);
@@ -318,6 +339,8 @@
   function addFriendHandle(handle) {
     const clean = normalizeHandle(handle);
     if (!clean || !profile || clean === profile.handle) return;
+    linkRequests.outgoing = (linkRequests.outgoing || []).filter((h) => h !== clean);
+    saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
     if (!friends.includes(clean)) { friends.unshift(clean); saveJSON(STORAGE.FRIENDS, friends); showToast(`Linked with @${clean}`); }
     renderSettingsLists();
   }
@@ -341,6 +364,7 @@
   function sendLinkRequest(handle) {
     const clean = normalizeHandle(handle);
     if (!clean || !profile || clean === profile.handle || blocked.includes(clean)) return;
+    if (isLinkedHandle(clean)) return showToast(`Already linked with @${clean}`);
     if (!linkRequests.outgoing.includes(clean)) {
       linkRequests.outgoing.push(clean);
       saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
@@ -348,13 +372,16 @@
     const payload = { type: "link_request", from: profile.handle, to: clean };
     broadcast(payload);
     sendToUserInbox(clean, payload);
-    showToast(`Link request sent to @${clean}`);
+    showToast(`Request sent to @${clean}`);
+    if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === clean) updateDmLimitBanner();
+    renderPeopleSearch();
   }
   function blockHandle(raw) {
     const clean = normalizeHandle(raw);
     if (!clean || !profile || clean === profile.handle) return showToast("Invalid handle");
     friends = friends.filter((x) => x !== clean);
     linkRequests.incoming = linkRequests.incoming.filter((x) => x !== clean);
+    linkRequests.outgoing = linkRequests.outgoing.filter((x) => x !== clean);
     if (!blocked.includes(clean)) blocked.unshift(clean);
     saveJSON(STORAGE.FRIENDS, friends); saveJSON(STORAGE.BLOCKED, blocked); saveJSON(STORAGE.LINK_REQUESTS, linkRequests);
     renderRequestBanner(); renderSettingsLists();
@@ -411,7 +438,7 @@
       profile = { username, handle, key: keyVal, password, avatar: pendingAvatarData || "", createdAt: Date.now() };
     }
     accounts[handle] = profile; saveJSON(STORAGE.ACCOUNTS, accounts); saveJSON(STORAGE.PROFILE, profile);
-    ensureSeedRooms(); syncProfileUI(); initInboxPeer(); showScreen(homeScreen); renderAllHome();
+    ensureSeedRooms(); syncProfileUI(); initInboxPeer(); requestNotificationPermission(); showScreen(homeScreen); renderAllHome();
   });
 
   function ensureSeedRooms() {
@@ -473,7 +500,7 @@
     }
     realSearchInput.value = ""; peopleSearchResults.classList.add("hidden"); openRoom(id);
   }
-  realSearchInput.addEventListener("input", () => {
+  function renderPeopleSearch() {
     const raw = realSearchInput.value.trim(); const q = raw.toLowerCase();
     renderChatsList(q); renderRoomsList(q);
     if (!raw) { peopleSearchResults.classList.add("hidden"); peopleSearchResults.innerHTML = ""; return; }
@@ -481,14 +508,18 @@
     const roomMatches = rooms.filter((r) => r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
     let html = "";
     if (cleanHandle.length >= 2 && profile && cleanHandle !== profile.handle) {
-      html += `<div class="member-row"><span><strong>@${escapeHTML(cleanHandle)}</strong></span><div style="display:flex;gap:5px;"><button type="button" class="mini-pill-btn" data-req-link="${escapeHTML(cleanHandle)}">${isLinkedHandle(cleanHandle) ? "Linked" : "Request"}</button><button type="button" class="mini-pill-btn" data-open-dm="${escapeHTML(cleanHandle)}">DM</button></div></div>`;
+      const linked = isLinkedHandle(cleanHandle);
+      const sent = isOutgoingRequest(cleanHandle);
+      const reqLabel = linked ? "Linked" : sent ? "Request Sent" : "Request";
+      html += `<div class="member-row"><span><strong>@${escapeHTML(cleanHandle)}</strong></span><div style="display:flex;gap:5px;"><button type="button" class="mini-pill-btn" data-req-link="${escapeHTML(cleanHandle)}" ${linked || sent ? "disabled style='opacity:0.6;'" : ""}>${reqLabel}</button><button type="button" class="mini-pill-btn" data-open-dm="${escapeHTML(cleanHandle)}">DM</button></div></div>`;
     }
     html += roomMatches.slice(0, 3).map((r) => `<div class="member-row" data-room-jump="${escapeHTML(r.id)}"><span><strong>${escapeHTML(r.name)}</strong></span><button type="button" class="mini-pill-btn">Open</button></div>`).join("");
     peopleSearchResults.classList.toggle("hidden", !html); peopleSearchResults.innerHTML = html;
     peopleSearchResults.querySelectorAll("[data-req-link]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); sendLinkRequest(b.dataset.reqLink); }));
     peopleSearchResults.querySelectorAll("[data-open-dm]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); openOrCreateDM(b.dataset.openDm); }));
     peopleSearchResults.querySelectorAll("[data-room-jump]").forEach((row) => row.addEventListener("click", () => openRoom(row.dataset.roomJump)));
-  });
+  }
+  realSearchInput.addEventListener("input", renderPeopleSearch);
 
   function renderAllHome() { renderRequestBanner(); renderChatsList(); renderRoomsList(); renderStories(); }
   function renderInboxRow(r) {
@@ -520,6 +551,7 @@
     activeRoom = rooms.find((r) => r.id === roomId); if (!activeRoom) return;
     const isDM = activeRoom.type === "dm";
     showScreen(appScreen);
+    typingIndicator.classList.add("hidden");
     gcTitle.textContent = activeRoom.name;
     gcStatus.textContent = isDM ? `Direct Message • @${activeRoom.peerHandle || ""}` : `@${profile.handle} • Room: ${activeRoom.id}`;
     shareRoomBtn.classList.toggle("hidden", isDM); membersBtn.classList.toggle("hidden", isDM);
@@ -535,7 +567,7 @@
   }
   backToHomeBtn.addEventListener("click", () => { closeRoomDrawers(); showScreen(homeScreen); renderAllHome(); });
   leaveGcBtn.addEventListener("click", () => { closeRoomDrawers(); showScreen(homeScreen); renderAllHome(); });
-  function closeRoomDrawers() { membersDrawer.classList.add("hidden"); roomMenuDrawer.classList.add("hidden"); stickerDrawer.classList.add("hidden"); }
+  function closeRoomDrawers() { membersDrawer.classList.add("hidden"); roomMenuDrawer.classList.add("hidden"); stickerDrawer.classList.add("hidden"); typingIndicator.classList.add("hidden"); }
   membersBtn.addEventListener("click", () => { roomMenuDrawer.classList.add("hidden"); membersDrawer.classList.toggle("hidden"); renderMembersDrawer(); });
   closeMembersBtn.addEventListener("click", () => membersDrawer.classList.add("hidden"));
   roomMenuBtn.addEventListener("click", () => { membersDrawer.classList.add("hidden"); roomMenuDrawer.classList.toggle("hidden"); renderMembersDrawer(); });
@@ -555,13 +587,20 @@
     const peerHandle = activeRoom.peerHandle || "";
     if (blocked.includes(peerHandle)) { dmLimitBanner.classList.remove("hidden"); dmLimitBanner.classList.add("locked"); dmLimitBanner.textContent = `@${peerHandle} is blocked`; return; }
     if (isLinkedHandle(peerHandle)) { dmLimitBanner.classList.add("hidden"); return; }
-    const used = dmLimits[activeRoom.id] || 0; const isIncoming = linkRequests.incoming.includes(peerHandle);
-    dmLimitBanner.classList.remove("hidden"); dmLimitBanner.classList.toggle("locked", used >= DM_REQUEST_LIMIT);
-    dmLimitBanner.innerHTML = isIncoming
-      ? `<span>@${escapeHTML(peerHandle)} sent a link request (${used}/${DM_REQUEST_LIMIT} preview msgs)</span><button type="button" class="mini-pill-btn" id="accept-dm-link-btn">Accept Link</button>`
-      : `<span>Link preview: ${used}/${DM_REQUEST_LIMIT} msgs before accept</span><button type="button" class="mini-pill-btn" id="send-dm-link-btn">Request Link</button>`;
-    const acc = $("accept-dm-link-btn"); if (acc) acc.addEventListener("click", () => acceptLinkRequest(peerHandle));
-    const req = $("send-dm-link-btn"); if (req) req.addEventListener("click", () => sendLinkRequest(peerHandle));
+    const used = dmLimits[activeRoom.id] || 0;
+    const isIncoming = linkRequests.incoming.includes(peerHandle);
+    const sent = isOutgoingRequest(peerHandle);
+    dmLimitBanner.classList.remove("hidden");
+    dmLimitBanner.classList.toggle("locked", used >= DM_REQUEST_LIMIT && !sent);
+    if (isIncoming) {
+      dmLimitBanner.innerHTML = `<span>@${escapeHTML(peerHandle)} sent a link request (${used}/${DM_REQUEST_LIMIT} preview msgs)</span><button type="button" class="mini-pill-btn" id="accept-dm-link-btn">Accept Link</button>`;
+      $("accept-dm-link-btn").addEventListener("click", () => acceptLinkRequest(peerHandle));
+    } else if (sent) {
+      dmLimitBanner.innerHTML = `<span>Link request sent to @${escapeHTML(peerHandle)} — waiting for accept</span><button type="button" class="mini-pill-btn" disabled style="opacity:0.6;">Request Sent</button>`;
+    } else {
+      dmLimitBanner.innerHTML = `<span>Link preview: ${used}/${DM_REQUEST_LIMIT} msgs before accept</span><button type="button" class="mini-pill-btn" id="send-dm-link-btn">Request Link</button>`;
+      $("send-dm-link-btn").addEventListener("click", () => sendLinkRequest(peerHandle));
+    }
   }
 
   // SHARE (GC ONLY)
@@ -693,7 +732,16 @@
   }
   sendBtn.addEventListener("click", sendTextMessage);
   msgInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendTextMessage(); });
-  msgInput.addEventListener("input", () => { const now = Date.now(); if (now - lastTypingSent > 1200) { lastTypingSent = now; broadcast({ type: "typing", sender: profile.username }); } });
+  msgInput.addEventListener("input", () => {
+    const now = Date.now();
+    if (!activeRoom || !profile || now - lastTypingSent < 1200) return;
+    lastTypingSent = now;
+    if (activeRoom.type === "dm" && activeRoom.peerHandle) {
+      sendToUserInbox(activeRoom.peerHandle, { type: "dm_typing", from: profile.handle, sender: profile.username, to: activeRoom.peerHandle });
+    } else {
+      broadcast({ type: "typing", sender: profile.username });
+    }
+  });
 
   stickerToggleBtn.addEventListener("click", () => { stickerDrawer.classList.toggle("hidden"); renderStickers(); });
   closeStickerBtn.addEventListener("click", () => stickerDrawer.classList.add("hidden"));
@@ -890,11 +938,21 @@
   function setupConn(conn) { connections.set(conn.peer, conn); conn.on("data", (d) => handlePeerData(d)); conn.on("close", () => connections.delete(conn.peer)); }
   function broadcast(data) { connections.forEach((c) => { if (c.open) c.send(data); }); }
 
+  function showTypingBanner(senderName) {
+    typingIndicator.textContent = `${senderName} is typing...`;
+    typingIndicator.classList.remove("hidden");
+    clearTimeout(typingTimeout);
+    typingTimeout = setTimeout(() => typingIndicator.classList.add("hidden"), 2000);
+  }
+
   function handlePeerData(data) {
     if (!data || !data.type) return;
 
     if (data.type === "chat" && data.payload) {
       pushMessage(data.payload);
+      if (document.hidden && data.payload.sender !== profile.username) {
+        fireNotification(activeRoom ? activeRoom.name : "Loopy", `${data.payload.sender}: ${data.payload.text || "Sent a message"}`);
+      }
     } else if (data.type === "dm_chat" && data.payload && profile && data.to === profile.handle) {
       const senderHandle = normalizeHandle(data.from);
       if (blocked.includes(senderHandle)) return;
@@ -925,11 +983,20 @@
       dm.lastTime = data.payload.time || nowTime();
       saveJSON(STORAGE.ROOMS, rooms);
       if (activeRoom && activeRoom.id === targetRoomId) {
+        typingIndicator.classList.add("hidden");
         renderMessages();
         chatFeed.scrollTop = chatFeed.scrollHeight;
       } else {
         renderAllHome();
         showToast(`New DM from @${senderHandle}`);
+      }
+      if (document.hidden || !activeRoom || activeRoom.id !== targetRoomId) {
+        fireNotification(`@${senderHandle}`, data.payload.type === "sticker" ? "Sent a sticker" : (data.payload.text || "New message"));
+      }
+    } else if (data.type === "dm_typing" && profile && data.to === profile.handle) {
+      const senderHandle = normalizeHandle(data.from);
+      if (activeRoom && activeRoom.type === "dm" && activeRoom.peerHandle === senderHandle) {
+        showTypingBanner(data.sender || `@${senderHandle}`);
       }
     } else if (data.type === "link_request" && data.from && profile && data.to === profile.handle && !blocked.includes(data.from)) {
       if (!linkRequests.incoming.includes(data.from)) {
@@ -938,6 +1005,7 @@
         renderRequestBanner();
         renderSettingsLists();
         showToast(`Link request from @${data.from}`);
+        fireNotification("New Link Request", `@${data.from} wants to link with you on Loopy`);
       }
     } else if (data.type === "link_accepted" && data.from && profile && data.to === profile.handle) {
       addFriendHandle(data.from);
@@ -946,11 +1014,9 @@
         updateDmLimitBanner();
       }
       showToast(`@${data.from} accepted your link request!`);
+      fireNotification("Link Accepted", `@${data.from} accepted your link request`);
     } else if (data.type === "typing") {
-      typingIndicator.textContent = `${data.sender} is typing...`;
-      typingIndicator.classList.remove("hidden");
-      clearTimeout(typingTimeout);
-      typingTimeout = setTimeout(() => typingIndicator.classList.add("hidden"), 1800);
+      showTypingBanner(data.sender);
     } else if ((data.type === "sync" || data.type === "media_meta") && !isHost) {
       hostTime = data.time || hostTime;
       hostDuration = data.duration || hostDuration;
@@ -963,6 +1029,6 @@
 
   // BOOT
   applyTheme(); refreshGeneratedKey();
-  if (profile) { ensureSeedRooms(); syncProfileUI(); initInboxPeer(); showScreen(homeScreen); renderAllHome(); }
+  if (profile) { ensureSeedRooms(); syncProfileUI(); initInboxPeer(); requestNotificationPermission(); showScreen(homeScreen); renderAllHome(); }
   else { showScreen(setupScreen); }
 })();
