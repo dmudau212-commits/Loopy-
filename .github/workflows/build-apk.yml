@@ -94,6 +94,12 @@ jobs:
           fi
           bubblewrap build --skipPwaValidation
 
+      - name: Print APK SHA-256
+        run: |
+          APK_PATH=$(find android-build -name "*.apk" | head -n 1)
+          echo "APK: $APK_PATH"
+          keytool -printcert -jarfile "$APK_PATH" | grep -i "SHA256:"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
