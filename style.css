@@ -2,7 +2,7 @@
   --bg: #0b141a;
   --surface: #111b21;
   --surface-soft: #1a252c;
-  --surface-glass: rgba(17, 27, 33, 0.88);
+  --surface-glass: rgba(17, 27, 33, 0.9);
   --border: rgba(255, 255, 255, 0.08);
   --text: #eef3f7;
   --text-muted: #93a3ae;
@@ -30,13 +30,13 @@ html, body {
   overflow: hidden;
 }
 
-/* Screens */
 .screen {
   display: none;
   flex-direction: column;
   width: 100%;
   height: 100dvh;
   background: var(--bg);
+  overflow-y: auto;
 }
 .screen.active {
   display: flex;
@@ -47,40 +47,122 @@ header, .top-bar, .home-header, .room-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: max(12px, env(safe-area-inset-top)) 14px 12px;
+  gap: 12px;
+  padding: max(14px, env(safe-area-inset-top)) 16px 14px;
   background: var(--surface-glass);
   backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
-/* Bottom Navigation — Dark Glass, No Loud Green Bar */
+/* Fix blank circle icon buttons & floating avatars */
+.icon-btn,
+#regen-key-btn,
+#accept-key-btn,
+#home-menu-btn,
+#new-room-quick-btn {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.avatar-pick,
+.setup-avatar-wrap,
+.profile-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.row-avatar, .gc-avatar, .story-avatar, #home-user-initial, #setup-avatar-placeholder {
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 18px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+/* Setup layout */
+#setup-screen {
+  padding: 20px 18px 28px;
+  gap: 14px;
+}
+
+.key-row, .input-row, .inline-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.key-row input, .input-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Home content & spacing */
+.home-body, .tab-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.action-row, .moments-actions, .room-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Bottom Navigation — even height, no oversized active tab */
 .bottom-nav, nav.nav-tabs {
   display: flex;
   align-items: center;
-  justify-content: space-around;
+  justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+  padding: 8px 12px max(12px, env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .nav-tab {
   flex: 1;
+  min-height: 46px;
+  max-height: 50px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 10px 8px;
+  gap: 6px;
+  padding: 8px 10px;
   border: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.18s ease, color 0.18s ease;
 }
 
 .nav-tab.active {
@@ -90,6 +172,7 @@ header, .top-bar, .home-header, .room-header {
 
 /* Inputs & Buttons */
 input, textarea, select {
+  width: 100%;
   background: var(--surface-soft);
   color: var(--text);
   border: 1px solid var(--border);
@@ -104,15 +187,15 @@ input:focus, textarea:focus, select:focus {
 }
 
 button, .btn, .mini-pill-btn {
-  border: none;
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
-  padding: 10px 16px;
+  padding: 11px 16px;
   font-size: 14px;
   font-weight: 600;
   background: var(--surface-soft);
   color: var(--text);
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
 button:active, .mini-pill-btn:active {
@@ -121,6 +204,7 @@ button:active, .mini-pill-btn:active {
 
 .btn-primary, #send-btn, #finish-setup-btn, #confirm-create-room, #confirm-join-room {
   background: var(--accent);
+  border-color: transparent;
   color: #061014;
 }
 
@@ -129,30 +213,15 @@ button:active, .mini-pill-btn:active {
   color: var(--danger);
 }
 
-/* Cards, Rows & Chat Feed */
-.inbox-row, .member-row, .settings-card {
+/* Cards & Rows */
+.inbox-row, .member-row, .settings-card, .moment-card {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  margin: 8px 12px;
   border-radius: var(--radius-xl);
   background: var(--surface);
   border: 1px solid var(--border);
-}
-
-.row-avatar, .gc-avatar, .story-avatar {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: var(--surface-soft);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 18px;
-  overflow: hidden;
-  flex-shrink: 0;
 }
 
 .row-avatar img, .gc-avatar img, .avatar-preview {
@@ -170,6 +239,7 @@ button:active, .mini-pill-btn:active {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 4px;
 }
 
@@ -181,6 +251,7 @@ button:active, .mini-pill-btn:active {
 .row-time {
   font-size: 12px;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .row-sub {
@@ -191,7 +262,7 @@ button:active, .mini-pill-btn:active {
   text-overflow: ellipsis;
 }
 
-/* Message Bubbles */
+/* Chat Feed */
 .chat-feed, #chat-feed {
   flex: 1;
   overflow-y: auto;
@@ -228,14 +299,13 @@ button:active, .mini-pill-btn:active {
 
 .system-pill {
   align-self: center;
-  padding: 7px 14px;
+  padding: 8px 14px;
   border-radius: var(--radius-pill);
   background: var(--surface-soft);
   color: var(--text-muted);
   font-size: 12px;
 }
 
-/* Composer */
 .composer, .chat-input-bar {
   display: flex;
   align-items: center;
@@ -243,6 +313,7 @@ button:active, .mini-pill-btn:active {
   padding: 10px 12px max(12px, env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid var(--border);
+  flex-shrink: 0;
 }
 
 .composer input, #msg-input {
