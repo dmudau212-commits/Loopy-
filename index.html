@@ -2,541 +2,291 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Loopy — Watch & Chat</title>
-  <link rel="stylesheet" href="style.css?v=1.9.2" />
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#00a884" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b141a" />
+  <title>Loopy</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
 </head>
-<body class="theme-system" data-accent="emerald">
+<body class="theme-dark" data-accent="emerald">
 
-  <!-- SCREEN 1: SETUP / LOGIN -->
-  <div id="setup-screen" class="screen active">
-    <div class="auth-card glass">
-      <div class="setup-top">
-        <div class="logo-badge">L</div>
-        <label class="avatar-picker-btn" title="Add profile picture">
-          <img id="setup-avatar-preview" class="avatar-preview hidden" alt="Profile preview" />
-          <span id="setup-avatar-placeholder">+ Pic</span>
-          <input type="file" id="setup-avatar-input" accept="image/*" hidden />
-        </label>
-      </div>
-
-      <h1>Loopy</h1>
-      <p class="subtitle">Watch together. Text in real time. Zero tab switching.</p>
-
-      <div class="input-group">
-        <label for="username-input">1. Your Name</label>
-        <input type="text" id="username-input" placeholder="e.g. danny_01" maxlength="20" autocomplete="off" />
-      </div>
-
-      <div class="input-group">
-        <label for="generated-key-input">2. Key (tap check to accept or paste saved key)</label>
-        <div class="code-row">
-          <input type="text" id="generated-key-input" autocomplete="off" />
-          <button type="button" id="regen-key-btn" class="secondary-btn" title="New key" aria-label="New key">
-            <svg class="ui-svg" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66L20 8.68V4h-4.68l1.62 1.62A6 6 0 1 0 18 12h2z"/></svg>
-          </button>
-          <button type="button" id="accept-key-btn" class="check-btn" data-accepted="false" title="Accept key" aria-label="Accept key">
-            <svg class="ui-svg" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>
-          </button>
+  <!-- SETUP / LOGIN SCREEN -->
+  <section id="setup-screen" class="screen active">
+    <div class="setup-shell">
+      <div class="setup-card">
+        <div class="setup-brand">
+          <div class="setup-avatar-picker">
+            <div class="avatar-circle lg" id="setup-avatar-circle">
+              <img id="setup-avatar-preview" class="hidden" alt="Avatar" />
+              <span id="setup-avatar-placeholder">L</span>
+            </div>
+            <label for="setup-avatar-input" class="pill-btn soft-btn">+ Pic</label>
+            <input id="setup-avatar-input" type="file" accept="image/*" class="hidden" />
+          </div>
+          <div>
+            <h1>Loopy</h1>
+            <p class="muted">Watch together. Chat simply. Zero clutter.</p>
+          </div>
         </div>
-        <span id="key-status-hint" class="field-hint">Not accepted yet — enter a password below or accept key</span>
-      </div>
 
-      <div class="input-group">
-        <label for="password-input">3. Password <span id="pw-req-label">(required unless key accepted)</span></label>
-        <input type="password" id="password-input" placeholder="Enter password..." maxlength="32" autocomplete="off" />
-      </div>
+        <div class="field-group">
+          <label for="username-input">Your Name or Handle</label>
+          <input id="username-input" type="text" placeholder="e.g. danny_01" autocomplete="off" />
+        </div>
 
-      <button type="button" id="finish-setup-btn" class="primary-btn">Enter Loopy</button>
+        <div class="field-group">
+          <label for="generated-key-input">Account Key</label>
+          <div class="key-row">
+            <input id="generated-key-input" type="text" readonly />
+            <button type="button" id="regen-key-btn" class="icon-btn" title="New key" aria-label="New key">↻</button>
+            <button type="button" id="accept-key-btn" class="icon-btn" title="Accept key" aria-label="Accept key" data-accepted="false">✓</button>
+          </div>
+          <span id="key-status-hint" class="hint-text">Tap ✓ to accept key, or set a password below</span>
+        </div>
+
+        <div class="field-group">
+          <label for="password-input">Password <span id="pw-req-label" class="muted">(required unless key accepted)</span></label>
+          <input id="password-input" type="password" placeholder="Enter password..." />
+        </div>
+
+        <button type="button" id="finish-setup-btn" class="pill-btn primary-btn full-btn">Enter Loopy</button>
+      </div>
     </div>
-  </div>
+  </section>
 
-  <!-- SCREEN 2: HOME INBOX -->
-  <div id="home-screen" class="screen ambient-canvas">
-    <header class="inbox-header glass">
-      <div class="inbox-brand">
-        <img id="home-user-avatar" class="mini-avatar hidden" alt="You" />
-        <div id="home-user-initial" class="mini-avatar-fallback">L</div>
-        <h1>Loopy</h1>
+  <!-- HOME SCREEN -->
+  <section id="home-screen" class="screen">
+    <header class="app-header">
+      <div class="header-left">
+        <label class="avatar-circle sm clickable" for="home-avatar-input" title="Change photo">
+          <img id="home-user-avatar" class="hidden" alt="You" />
+          <span id="home-user-initial">L</span>
+        </label>
+        <input id="home-avatar-input" type="file" accept="image/*" class="hidden" />
+        <span class="brand-title">Loopy</span>
       </div>
-      <div class="inbox-header-actions">
-        <button type="button" id="new-room-quick-btn" class="icon-circle-btn" title="New Room" aria-label="New Room">
-          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M11 5h2v14h-2zM5 11h14v2H5z"/></svg>
-        </button>
-        <button type="button" id="home-menu-btn" class="icon-circle-btn" title="Menu" aria-label="Menu">
-          <svg class="ui-svg" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-        </button>
+      <div class="header-actions">
+        <button type="button" id="new-room-quick-btn" class="icon-btn" title="New Room" aria-label="New Room">+</button>
+        <button type="button" id="home-menu-btn" class="icon-btn" title="Menu" aria-label="Menu">⋮</button>
       </div>
     </header>
 
-    <div id="link-request-toast" class="request-banner hidden"></div>
-
-    <aside id="home-menu-drawer" class="popup-menu glass hidden">
-      <button type="button" id="menu-account-btn" class="menu-item">Account &amp; Settings</button>
-      <label class="menu-item">
-        Change Profile Picture
-        <input type="file" id="home-avatar-input" accept="image/*" hidden />
-      </label>
+    <!-- Dropdown menu -->
+    <div id="home-menu-drawer" class="menu-popover hidden">
+      <button type="button" id="menu-account-btn" class="menu-item">Profile & Settings</button>
       <button type="button" id="menu-create-room-btn" class="menu-item">Create Watch Room</button>
-      <button type="button" id="menu-join-code-btn" class="menu-item">Join Room by Key</button>
-      <button type="button" id="menu-reset-profile-btn" class="menu-item danger">Log Out / Switch Account</button>
-    </aside>
-
-    <div class="search-wrap">
-      <button type="button" id="oculon-bar" class="search-pill">
-        <span class="oculon-ring"></span>
-        <span>Search @handle, rooms, or ask Loopy AI</span>
-      </button>
-      <div id="oculon-toast" class="oculon-toast hidden">Oculon not available yet</div>
-      <input type="text" id="real-search-input" class="real-search-input hidden" placeholder="Type @handle or room name..." autocomplete="off" />
-      <div id="people-search-results" class="people-search-results hidden"></div>
+      <button type="button" id="menu-join-code-btn" class="menu-item">Join with Key</button>
+      <button type="button" id="menu-reset-profile-btn" class="menu-item danger-text">Sign Out / Switch</button>
     </div>
 
-    <section id="tab-chats" class="tab-panel active">
-      <div id="chats-list" class="inbox-list"></div>
-    </section>
-
-    <section id="tab-status" class="tab-panel moments-panel">
-      <div class="moments-scroll">
-        <div class="moments-strip-wrap">
-          <div id="stories-tray" class="stories-tray"></div>
-        </div>
-
-        <div id="story-mine-card" class="moment-hero-card">
-          <div class="story-mine-meta">
-            <strong id="story-mine-title">My Moment</strong>
-            <span id="story-mine-sub" class="status-text">Share a 24h photo or sticker drop</span>
-          </div>
-          <div class="story-mine-actions">
-            <button type="button" id="story-mine-viewers-btn" class="secondary-btn small hidden">Viewers</button>
-            <button type="button" id="story-mine-add-btn" class="primary-btn small">New Drop</button>
-          </div>
-        </div>
-
-        <div class="story-section-head">
-          <span>Active Moments</span>
-          <button type="button" id="open-story-creator-btn" class="add-sticker-btn">Create Drop</button>
-        </div>
-        <div id="status-list" class="inbox-list"></div>
+    <div class="home-content">
+      <div class="search-wrap">
+        <input id="search-input" type="text" placeholder="Search rooms, @handles, or moments..." autocomplete="off" />
       </div>
-    </section>
 
-    <section id="tab-rooms" class="tab-panel">
-      <div class="rooms-top-bar">
-        <button type="button" id="create-room-btn" class="primary-btn small">Create Room</button>
-        <button type="button" id="join-room-btn" class="secondary-btn small">Join Key</button>
+      <!-- TAB: CHATS -->
+      <div id="tab-chats" class="tab-panel active">
+        <div class="section-head">
+          <h2>Recent Chats</h2>
+          <button type="button" id="chats-new-btn" class="mini-pill">+ Room</button>
+        </div>
+        <div id="chats-list" class="card-list"></div>
       </div>
-      <div id="rooms-list" class="inbox-list"></div>
-    </section>
 
-    <nav class="bottom-nav glass">
-      <button type="button" class="nav-tab active" data-tab="chats">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 4h16v12H7l-3 3V4z"/></svg></span>
-        <span class="nav-label">Chats</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="status">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-dasharray="12 5"/></svg></span>
-        <span class="nav-label">Moments</span>
-      </button>
-      <button type="button" class="nav-tab" data-tab="rooms">
-        <span class="nav-pill-wrap"><svg class="nav-icon-svg" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg></span>
-        <span class="nav-label">Rooms</span>
-      </button>
+      <!-- TAB: MOMENTS -->
+      <div id="tab-moments" class="tab-panel">
+        <div class="moment-hero-card">
+          <div>
+            <strong id="moment-mine-title">My Moment</strong>
+            <div id="moment-mine-sub" class="muted small">Share a 24h photo or text drop</div>
+          </div>
+          <button type="button" id="open-story-creator-btn" class="pill-btn primary-btn">New Drop</button>
+        </div>
+        <div class="section-head">
+          <h2>Active Moments</h2>
+        </div>
+        <div id="moments-list" class="card-list"></div>
+      </div>
+
+      <!-- TAB: ROOMS -->
+      <div id="tab-rooms" class="tab-panel">
+        <div class="dual-actions">
+          <button type="button" id="create-room-btn" class="pill-btn primary-btn">Create Room</button>
+          <button type="button" id="join-room-btn" class="pill-btn soft-btn">Join Key</button>
+        </div>
+        <div class="section-head">
+          <h2>Your Watch Rooms</h2>
+        </div>
+        <div id="rooms-list" class="card-list"></div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav">
+      <button type="button" class="nav-tab active" data-tab="chats">Chats</button>
+      <button type="button" class="nav-tab" data-tab="moments">Moments</button>
+      <button type="button" class="nav-tab" data-tab="rooms">Rooms</button>
     </nav>
-  </div>
+  </section>
 
-  <!-- SCREEN 3: ROOM / DM + WATCH DOCK -->
-  <div id="app-screen" class="screen">
-    <header class="gc-header glass">
-      <div class="gc-info">
-        <button type="button" id="back-to-home-btn" class="back-btn" title="Back to Inbox" aria-label="Back to Inbox">
-          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
-        </button>
-        <div class="gc-avatar-wrap">
-          <img id="gc-avatar-img" class="gc-avatar-img hidden" alt="GC" />
-          <div class="gc-avatar" id="gc-avatar">M</div>
+  <!-- ROOM / WATCH PARTY SCREEN -->
+  <section id="app-screen" class="screen">
+    <header class="app-header">
+      <div class="header-left">
+        <button type="button" id="back-to-home-btn" class="icon-btn" aria-label="Back">←</button>
+        <div class="avatar-circle sm">
+          <img id="gc-avatar-img" class="hidden" alt="Room" />
+          <span id="gc-avatar">M</span>
         </div>
-        <div class="gc-meta">
-          <h2 id="gc-title">Movie Night GC</h2>
-          <span id="gc-status" class="status-text">@user • Room: LOOP-88</span>
+        <div class="header-meta">
+          <div id="gc-title" class="header-title">Movie Night GC</div>
+          <div id="gc-status" class="header-sub">Room: LOOP-88</div>
         </div>
       </div>
       <div class="header-actions">
-        <button type="button" id="members-btn" class="count-pill" title="Room members &amp; sync status">
-          <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm-8 1c-2.3 0-7 1.1-7 3.4V20h5v-2c0-1.2.7-2.2 2-3z"/></svg>
-          <span id="member-count">1</span>
-        </button>
-        <button type="button" id="share-room-btn" class="copy-pill" title="Share Room Invite">Share</button>
-        <button type="button" id="toggle-watch-btn" class="watch-pill" title="Toggle Movie Screen">Watch</button>
-        <button type="button" id="room-menu-btn" class="icon-circle-btn small" title="Menu" aria-label="Menu">
-          <svg class="ui-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
-        </button>
+        <button type="button" id="toggle-watch-btn" class="pill-btn soft-btn">Watch</button>
+        <button type="button" id="room-menu-btn" class="icon-btn" aria-label="Room menu">⋮</button>
       </div>
     </header>
 
-    <div id="dm-limit-banner" class="dm-limit-banner hidden"></div>
-
-    <aside id="room-menu-drawer" class="members-drawer glass hidden" aria-label="Menu">
-      <div class="drawer-head">
-        <span id="room-drawer-title">Room Menu</span>
-        <button type="button" id="close-room-menu-btn" class="icon-close" aria-label="Close">✕</button>
-      </div>
-      <div class="room-menu-actions">
-        <button type="button" id="room-add-people-btn" class="menu-item">Add People (Share Invite)</button>
-        <label id="room-pic-menu-label" class="menu-item">
-          Change GC Picture
-          <input type="file" id="room-avatar-change-input" accept="image/*" hidden />
-        </label>
-        <button type="button" id="leave-gc-btn" class="menu-item danger">Exit to Inbox</button>
-      </div>
-      <div id="owner-settings-block" class="owner-block hidden">
-        <div class="sub-head">Owner Controls</div>
-        <label class="toggle-row">
-          <span>Allow admins to accept requests</span>
-          <input type="checkbox" id="toggle-admins-accept" checked />
-        </label>
-      </div>
-      <div id="requests-block" class="owner-block hidden">
-        <div class="sub-head">Join Requests</div>
-        <div id="requests-list" class="requests-list"></div>
-      </div>
-      <div id="roster-section-wrap">
-        <div class="sub-head">Members &amp; Admins</div>
-        <div id="admin-members-list" class="members-list"></div>
-      </div>
-    </aside>
-
-    <div id="pinned-bar" class="pinned-bar hidden">
-      <span class="pinned-label">Pinned</span>
-      <div id="pinned-preview" class="pinned-preview"></div>
-      <button type="button" id="unpin-btn" class="icon-close" title="Unpin">✕</button>
+    <!-- Room popover -->
+    <div id="room-menu-drawer" class="menu-popover hidden">
+      <button type="button" id="copy-room-key-btn" class="menu-item">Copy Room Key</button>
+      <button type="button" id="leave-gc-btn" class="menu-item">Back to Home</button>
     </div>
 
-    <aside id="members-drawer" class="members-drawer glass hidden" aria-label="Room members">
-      <div class="drawer-head">
-        <span>Room Sync &amp; Roster</span>
-        <button type="button" id="close-members-btn" class="icon-close" aria-label="Close">✕</button>
-      </div>
-      <div id="members-list" class="members-list"></div>
-    </aside>
-
-    <section id="watch-dock" class="watch-dock hidden">
-      <div class="video-wrapper">
+    <!-- Watch Dock (WebRTC/PeerJS sync lives ONLY here) -->
+    <div id="watch-dock" class="watch-dock hidden">
+      <div class="watch-stage">
         <video id="local-video" class="hidden" controls playsinline></video>
-        <iframe id="embed-frame" class="hidden" frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-        <div id="video-placeholder" class="video-placeholder">
-          <p>Load a local movie file or paste a video link below</p>
-        </div>
+        <iframe id="embed-frame" class="hidden" allowfullscreen allow="autoplay; encrypted-media"></iframe>
+        <div id="video-placeholder" class="watch-placeholder">Load a local movie file or YouTube URL to sync</div>
       </div>
-      <div class="player-bar glass">
-        <label class="file-btn">Phone File<input type="file" id="file-picker" accept="video/*" hidden /></label>
-        <input type="text" id="url-input" placeholder="Paste YouTube or .mp4 link..." />
-        <button type="button" id="load-url-btn" class="mini-btn">Load</button>
-        <button type="button" id="sync-now-btn" class="sync-btn hidden" title="Verify duration &amp; sync">Sync</button>
-        <button type="button" id="ready-btn" class="ready-btn" data-ready="false">Not Ready</button>
+      <div class="watch-controls">
+        <label for="file-picker" class="mini-pill">Local File</label>
+        <input id="file-picker" type="file" accept="video/*" class="hidden" />
+        <input id="url-input" type="text" placeholder="YouTube or direct video URL" />
+        <button type="button" id="load-url-btn" class="mini-pill primary">Load</button>
+        <button type="button" id="sync-now-btn" class="mini-pill hidden">Sync</button>
       </div>
-      <div id="sync-status-line" class="sync-status-line hidden"></div>
-    </section>
+    </div>
 
-    <main id="chat-feed" class="chat-feed ambient-canvas">
-      <div class="system-pill">Welcome to Loopy. Tap <b>Watch</b> above to open the movie player.</div>
-    </main>
+    <div id="chat-feed" class="chat-feed"></div>
 
-    <section id="sticker-drawer" class="sticker-drawer glass hidden" aria-label="Sticker studio">
-      <div class="drawer-head">
-        <span>Sticker Studio</span>
-        <div class="sticker-head-actions">
-          <button type="button" id="sticker-studio-toggle" class="add-sticker-btn">Create</button>
-          <button type="button" id="close-sticker-btn" class="icon-close" aria-label="Close">✕</button>
-        </div>
+    <!-- Sticker Drawer -->
+    <div id="sticker-drawer" class="sticker-drawer hidden">
+      <div class="section-head">
+        <strong>Stickers</strong>
+        <button type="button" id="close-sticker-btn" class="mini-pill">Close</button>
       </div>
-      <div id="sticker-creator" class="sticker-creator hidden">
-        <div class="creator-preview-row">
-          <canvas id="sticker-canvas" width="256" height="256" class="sticker-canvas"></canvas>
-          <div class="creator-controls">
-            <label class="file-btn">Pick Photo<input type="file" id="sticker-file-input" accept="image/*" hidden /></label>
-            <input type="text" id="sticker-caption-input" placeholder="Caption (optional)..." maxlength="24" />
-            <div class="creator-btns">
-              <button type="button" id="save-created-sticker-btn" class="mini-btn">Save</button>
-              <button type="button" id="cancel-creator-btn" class="exit-pill">Cancel</button>
-            </div>
-          </div>
-        </div>
+      <div class="sticker-create-row">
+        <label for="sticker-file-input" class="mini-pill">Pick Image</label>
+        <input id="sticker-file-input" type="file" accept="image/*" class="hidden" />
+        <input id="sticker-caption-input" type="text" placeholder="Caption..." />
+        <button type="button" id="save-created-sticker-btn" class="mini-pill primary">Save</button>
       </div>
       <div id="sticker-grid" class="sticker-grid"></div>
-    </section>
+    </div>
 
-    <div id="typing-indicator" class="typing-indicator hidden"></div>
+    <div class="composer">
+      <button type="button" id="sticker-toggle-btn" class="icon-btn" aria-label="Stickers">☺</button>
+      <input id="msg-input" type="text" placeholder="Message..." autocomplete="off" />
+      <button type="button" id="send-btn" class="pill-btn primary-btn">Send</button>
+    </div>
+  </section>
 
-    <footer class="chat-composer glass">
-      <button type="button" id="sticker-toggle-btn" class="sticker-btn" title="Stickers" aria-label="Stickers">
-        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm3.5 6.5A1.5 1.5 0 1 1 14 10a1.5 1.5 0 0 1 1.5-1.5zm-7 0A1.5 1.5 0 1 1 7 10a1.5 1.5 0 0 1 1.5-1.5zM12 17.5a5.5 5.5 0 0 1-4.8-2.9h9.6a5.5 5.5 0 0 1-4.8 2.9z"/></svg>
-      </button>
-      <input type="text" id="msg-input" placeholder="Message..." autocomplete="off" />
-      <button type="button" id="send-btn" class="send-btn" aria-label="Send">
-        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 20l19-8L3 4v6l13 2-13 2v6z"/></svg>
-      </button>
-    </footer>
-  </div>
-
-  <!-- SCREEN 4: SETTINGS HUB -->
-  <div id="settings-screen" class="screen ambient-canvas">
-    <header class="settings-header glass">
-      <button type="button" id="settings-back-btn" class="back-btn" aria-label="Back">
-        <svg class="ui-svg" viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
-      </button>
-      <h2>Settings</h2>
+  <!-- SETTINGS SCREEN -->
+  <section id="settings-screen" class="screen">
+    <header class="app-header">
+      <div class="header-left">
+        <button type="button" id="settings-back-btn" class="icon-btn" aria-label="Back">←</button>
+        <span class="brand-title">Settings</span>
+      </div>
     </header>
 
-    <div class="settings-scroll">
-      <div class="settings-hero-card">
-        <div class="settings-hero-top">
-          <label class="settings-avatar-btn" title="Change profile picture">
-            <img id="settings-avatar-img" class="hidden" alt="Avatar" />
-            <span id="settings-avatar-initial">L</span>
-            <input type="file" id="settings-avatar-input" accept="image/*" hidden />
-          </label>
-          <div class="settings-hero-info">
-            <div id="settings-username-label" class="settings-username-label">@user</div>
-            <div id="settings-key-label" class="settings-hero-sub">Tap avatar to update photo</div>
-          </div>
-        </div>
-        <div class="settings-stats-row">
-          <div class="stat-pill"><strong id="stat-friends">0</strong><span>Linked</span></div>
-          <div class="stat-pill"><strong id="stat-blocked">0</strong><span>Blocked</span></div>
-          <div class="stat-pill"><strong id="stat-rooms">0</strong><span>Rooms</span></div>
-        </div>
-      </div>
-
-      <div class="settings-group-label">Appearance</div>
-      <div class="settings-card">
-        <div class="setting-row">
-          <div class="setting-icon-badge">
-            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.39 5.39 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
-          </div>
-          <div class="setting-row-text">
-            <strong>Theme Mode</strong>
-            <span>Match phone or pick dark / light</span>
-          </div>
-          <select id="theme-mode-select" class="theme-select compact">
-            <option value="system">System</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-          </select>
-        </div>
-        <div class="setting-divider"></div>
-        <div class="setting-row column">
-          <div class="setting-row-text">
-            <strong>Accent Color</strong>
-            <span>Changes glows, bubbles, and active tabs</span>
-          </div>
-          <div class="accent-swatches">
-            <button type="button" class="accent-swatch active" data-accent="emerald" style="background:#00a884;" aria-label="Emerald"></button>
-            <button type="button" class="accent-swatch" data-accent="ocean" style="background:#0284c7;" aria-label="Ocean"></button>
-            <button type="button" class="accent-swatch" data-accent="violet" style="background:#8b5cf6;" aria-label="Violet"></button>
-            <button type="button" class="accent-swatch" data-accent="coral" style="background:#f97316;" aria-label="Coral"></button>
-            <button type="button" class="accent-swatch" data-accent="rose" style="background:#ec4899;" aria-label="Rose"></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="settings-group-label">People &amp; Privacy</div>
-      <div class="settings-card">
-        <div class="setting-row column">
-          <div class="setting-row-head">
-            <div class="setting-icon-badge">
-              <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm-8 1c-2.3 0-7 1.1-7 3.4V20h5v-2c0-1.2.7-2.2 2-3z"/></svg>
-            </div>
-            <div class="setting-row-text">
-              <strong>Incoming Link Requests</strong>
-              <span>Accept to lift the 2-message DM preview limit</span>
-            </div>
-          </div>
-          <div id="requests-settings-box" class="members-list full-w"></div>
-        </div>
-        <div class="setting-divider"></div>
-        <div class="setting-row column">
-          <div class="setting-row-head">
-            <div class="setting-icon-badge">
-              <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M16 11a4 4 0 1 0-4-4 4 4 0 0 0 4 4zm-8 1a3 3 0 1 0-3-3 3 3 0 0 0 3 3zm8 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4zm-8 1c-2.3 0-7 1.1-7 3.4V20h5v-2c0-1.2.7-2.2 2-3z"/></svg>
-            </div>
-            <div class="setting-row-text">
-              <strong>Linked People</strong>
-              <span>DM, unlink, or block anyone you linked</span>
-            </div>
-          </div>
-          <div id="friends-list-box" class="members-list full-w"></div>
-        </div>
-        <div class="setting-divider"></div>
-        <div class="setting-row column">
-          <div class="setting-row-head">
-            <div class="setting-icon-badge danger">
-              <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zM4 12a8 8 0 0 1 12.9-6.3L5.7 16.9A7.94 7.94 0 0 1 4 12zm8 8a7.94 7.94 0 0 1-4.9-1.7L18.3 7.1A8 8 0 0 1 12 20z"/></svg>
-            </div>
-            <div class="setting-row-text">
-              <strong>Blocked Accounts</strong>
-              <span>Blocked handles cannot message you</span>
-            </div>
-          </div>
-          <div class="block-quick-row">
-            <input type="text" id="block-handle-input" placeholder="Block @handle..." maxlength="24" autocomplete="off" />
-            <button type="button" id="block-handle-btn" class="mini-pill-btn danger">Block</button>
-          </div>
-          <div id="blocked-list-box" class="members-list full-w"></div>
-        </div>
-      </div>
-
-      <div class="settings-group-label">Loopy Guides</div>
-      <div class="settings-card">
-        <button type="button" class="accordion-head" data-acc="guide-leave">
-          <div class="setting-icon-badge">
-            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5v3H3v4h7v3zm9-14h-7v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>
-          </div>
-          <div class="setting-row-text">
-            <strong>How to leave a GC</strong>
-            <span>Exit safely or clear it from your inbox</span>
-          </div>
-          <span class="acc-chev">▾</span>
-        </button>
-        <div id="guide-leave" class="accordion-body hidden">
-          <div class="guide-step"><span class="step-num">1</span><span>Open the GC and tap the <strong>three-dots menu</strong> in the top-right corner.</span></div>
-          <div class="guide-step"><span class="step-num">2</span><span>Tap <strong>Exit to Inbox</strong> to step out without deleting history.</span></div>
-          <div class="guide-step"><span class="step-num">3</span><span>DMs do not have admin controls or share buttons.</span></div>
-        </div>
-
-        <div class="setting-divider"></div>
-
-        <button type="button" class="accordion-head" data-acc="guide-host">
-          <div class="setting-icon-badge">
-            <svg class="ui-svg-sm" viewBox="0 0 24 24"><path d="M4 6h13v12H4V6zm15 2 3-2v12l-3-2V8z"/></svg>
-          </div>
-          <div class="setting-row-text">
-            <strong>How admins host a movie night</strong>
-            <span>Match movie length first, then sync</span>
-          </div>
-          <span class="acc-chev">▾</span>
-        </button>
-        <div id="guide-host" class="accordion-body hidden">
-          <div class="guide-step"><span class="step-num">1</span><span>Tap <strong>Watch</strong> in the room header to open the Watch Dock.</span></div>
-          <div class="guide-step"><span class="step-num">2</span><span>Pick the same movie file on both devices and tap <strong>Load</strong>.</span></div>
-          <div class="guide-step"><span class="step-num">3</span><span>Tap <strong>Sync</strong> — if the runtime doesn't match, Loopy flags <strong>No recognized</strong>.</span></div>
-        </div>
-      </div>
-
-      <div class="settings-footer-note">Loopy v1.9.2 • Concept Studio</div>
-    </div>
-  </div>
-
-  <!-- MODALS -->
-  <div id="create-room-modal" class="modal-backdrop hidden">
-    <div class="modal-card glass">
-      <div class="drawer-head"><span>Create Room</span><button type="button" id="close-create-modal" class="icon-close">✕</button></div>
-      <div class="setup-top" style="margin-bottom:10px;">
-        <label class="avatar-picker-btn" title="Room picture">
-          <img id="room-pic-preview" class="avatar-preview hidden" alt="Room pic" />
-          <span id="room-pic-placeholder">GC Pic</span>
-          <input type="file" id="room-pic-input" accept="image/*" hidden />
+    <div class="settings-body">
+      <div class="settings-card profile-card">
+        <label class="avatar-circle lg clickable" for="settings-avatar-input">
+          <img id="settings-avatar-img" class="hidden" alt="You" />
+          <span id="settings-avatar-initial">L</span>
         </label>
-        <div style="flex:1;min-width:0;"><input type="text" id="new-room-name" placeholder="e.g. Late Night Movies" maxlength="28" /></div>
-      </div>
-      <button type="button" id="confirm-create-room" class="primary-btn">Create &amp; Open Room</button>
-    </div>
-  </div>
-
-  <div id="join-room-modal" class="modal-backdrop hidden">
-    <div class="modal-card glass">
-      <div class="drawer-head"><span>Join Room by Key</span><button type="button" id="close-join-modal" class="icon-close">✕</button></div>
-      <div class="input-group">
-        <label for="join-key-input">Paste Room Key / Invite Code</label>
-        <input type="text" id="join-key-input" placeholder="LOOP-XXXX" maxlength="16" autocomplete="off" />
-      </div>
-      <button type="button" id="confirm-join-room" class="primary-btn">Send Join Request</button>
-    </div>
-  </div>
-
-  <div id="share-modal" class="modal-backdrop hidden">
-    <div class="modal-card glass">
-      <div class="drawer-head"><span>Share Room (Key expires in 2h)</span><button type="button" id="close-share-modal" class="icon-close">✕</button></div>
-      <div id="share-expiry-note" class="share-expiry-note"></div>
-      <div id="share-contacts-list" class="share-contacts-list"></div>
-    </div>
-  </div>
-
-  <!-- MOMENT CREATOR MODAL -->
-  <div id="story-creator-modal" class="modal-backdrop hidden">
-    <div class="story-modal-card">
-      <div class="drawer-head"><span>Create Moment (24h)</span><button type="button" id="close-story-creator" class="icon-close">✕</button></div>
-      <div id="story-stage" class="story-stage">
-        <img id="story-stage-img" class="story-bg-img hidden" alt="Moment" />
-        <div id="story-stage-caption" class="story-caption-overlay"></div>
-        <div id="story-stage-stickers"></div>
-      </div>
-      <div class="story-toolbar">
-        <label class="file-btn">Photo<input type="file" id="story-photo-input" accept="image/*" hidden /></label>
-        <div class="story-bg-swatches">
-          <button type="button" class="story-bg-dot active" data-bg="linear-gradient(135deg,#18222d,#3b4cca)" style="background:#3b4cca;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#0f292e,#00a884)" style="background:#00a884;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#25163b,#8b5cf6)" style="background:#8b5cf6;"></button>
-          <button type="button" class="story-bg-dot" data-bg="linear-gradient(135deg,#10171d,#05080b)" style="background:#10171d;"></button>
+        <input id="settings-avatar-input" type="file" accept="image/*" class="hidden" />
+        <div class="profile-meta">
+          <strong id="settings-username-label">User</strong>
+          <div id="settings-key-label" class="muted small">Key: —</div>
         </div>
       </div>
-      <input type="text" id="story-caption-input" placeholder="Add caption..." maxlength="90" />
-      <div id="story-sticker-tray" class="story-sticker-tray"></div>
-      <button type="button" id="publish-story-btn" class="primary-btn">Post Moment</button>
-    </div>
-  </div>
 
-  <!-- FULL-SCREEN MOMENT VIEWER -->
-  <div id="story-viewer" class="story-viewer hidden">
-    <div id="story-progress-row" class="story-progress-row"></div>
-    <div class="story-viewer-head">
-      <div class="story-viewer-user">
-        <img id="story-viewer-avatar" class="mini-avatar hidden" alt="Author" />
-        <div>
-          <div id="story-viewer-author" style="font-weight:800;font-size:14px;"></div>
-          <div id="story-viewer-time" class="status-text"></div>
+      <div class="settings-card column-card">
+        <strong>Edit Profile Name</strong>
+        <div class="key-row">
+          <input id="edit-display-name-input" type="text" placeholder="New display name" />
+          <button type="button" id="save-display-name-btn" class="pill-btn primary-btn">Save</button>
         </div>
       </div>
-      <div class="story-viewer-actions">
-        <button type="button" id="story-pause-btn" class="icon-circle-btn small" aria-label="Pause">II</button>
-        <button type="button" id="story-delete-btn" class="icon-circle-btn small hidden" aria-label="Delete">Del</button>
-        <button type="button" id="story-viewer-close" class="icon-circle-btn small" aria-label="Close">✕</button>
+
+      <div class="settings-card column-card">
+        <strong>Appearance</strong>
+        <select id="theme-mode-select">
+          <option value="dark">Dark (Default)</option>
+          <option value="light">Light</option>
+        </select>
+      </div>
+
+      <div class="settings-card column-card">
+        <strong>Saved Accounts</strong>
+        <div id="saved-accounts-list" class="card-list compact"></div>
+        <button type="button" id="signout-new-account-btn" class="pill-btn danger-btn full-btn">Sign Out / Add New Account</button>
+      </div>
+
+      <div class="settings-card stats-row">
+        <div class="stat-box"><strong id="stat-rooms">0</strong><span class="muted small">Rooms</span></div>
+        <div class="stat-box"><strong id="stat-stickers">0</strong><span class="muted small">Stickers</span></div>
+        <div class="stat-box"><strong id="stat-moments">0</strong><span class="muted small">Moments</span></div>
       </div>
     </div>
-    <div id="story-viewer-stage" class="story-viewer-stage">
-      <div id="story-hold-badge" class="story-hold-badge hidden">Hold to save...</div>
-      <div id="story-tap-left" class="story-tap-left"></div>
-      <div id="story-tap-right" class="story-tap-right"></div>
-    </div>
-    <div class="story-viewer-footer">
-      <div class="story-reactions-row">
-        <button type="button" class="story-react-btn" data-emoji="+1">+1</button>
-        <button type="button" class="story-react-btn" data-emoji="Hype">Hype</button>
-        <button type="button" class="story-react-btn" data-emoji="Wild">Wild</button>
-        <button type="button" class="story-react-btn" data-emoji="GG">GG</button>
-        <button type="button" class="story-react-btn" data-emoji="Mood">Mood</button>
-        <button type="button" class="story-react-btn" data-emoji="Drop">Drop</button>
-      </div>
-      <div class="story-reply-row">
-        <input type="text" id="story-reply-input" placeholder="Send message..." />
-        <button type="button" id="story-reply-send" class="send-btn" aria-label="Send">
-          <svg class="ui-svg" viewBox="0 0 24 24"><path d="M3 20l19-8L3 4v6l13 2-13 2v6z"/></svg>
-        </button>
+  </section>
+
+  <!-- MODAL: CREATE ROOM -->
+  <div id="create-room-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Create Watch Room</h3>
+      <input id="new-room-name" type="text" placeholder="Room name (e.g. Friday Movie)" />
+      <div class="dual-actions">
+        <button type="button" id="close-create-modal" class="pill-btn soft-btn">Cancel</button>
+        <button type="button" id="confirm-create-room" class="pill-btn primary-btn">Create</button>
       </div>
     </div>
   </div>
 
-  <div id="story-viewers-sheet" class="story-viewers-sheet hidden">
-    <div class="drawer-head"><span>Moment Viewers</span><button type="button" id="close-viewers-sheet" class="icon-close">✕</button></div>
-    <div id="story-viewers-list" class="members-list"></div>
+  <!-- MODAL: JOIN ROOM -->
+  <div id="join-room-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>Join with Room Key</h3>
+      <input id="join-key-input" type="text" placeholder="e.g. LOOP-88" />
+      <div class="dual-actions">
+        <button type="button" id="close-join-modal" class="pill-btn soft-btn">Cancel</button>
+        <button type="button" id="confirm-join-room" class="pill-btn primary-btn">Join</button>
+      </div>
+    </div>
   </div>
 
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <script src="app.js?v=1.9.2"></script>
-  <script>
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js?v=1.9.2").catch(() => {});
-  </script>
+  <!-- MODAL: NEW MOMENT -->
+  <div id="story-creator-modal" class="modal hidden">
+    <div class="modal-card">
+      <h3>New 24h Moment</h3>
+      <div class="moment-preview">
+        <img id="story-stage-img" class="hidden" alt="Preview" />
+        <label for="story-photo-input" class="pill-btn soft-btn">+ Choose Photo</label>
+        <input id="story-photo-input" type="file" accept="image/*" class="hidden" />
+      </div>
+      <input id="story-caption-input" type="text" placeholder="Write a caption..." />
+      <div class="dual-actions">
+        <button type="button" id="close-story-creator" class="pill-btn soft-btn">Cancel</button>
+        <button type="button" id="publish-story-btn" class="pill-btn primary-btn">Post</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
 </body>
 </html>
