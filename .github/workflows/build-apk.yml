@@ -63,7 +63,7 @@ jobs:
             "name": "Loopy — Watch & Chat",
             "launcherName": "Loopy",
             "display": "standalone",
-            "themeColor": "#00a884",
+            "themeColor": "#0b141a",
             "navigationColor": "#0b141a",
             "backgroundColor": "#0b141a",
             "startUrl": "/",
@@ -75,8 +75,8 @@ jobs:
               "path": "./keystore.jks",
               "alias": "loopy"
             },
-            "appVersionName": "0.1.0-beta",
-            "appVersionCode": 1
+            "appVersionName": "0.2.0-beta",
+            "appVersionCode": 2
           }
           EOF
           bubblewrap update --skipVersionUpgrade
