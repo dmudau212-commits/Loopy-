@@ -1,23 +1,13 @@
-/* Loopy v2.0.0 — Per-Account Namespaced IndexedDB, Profile Edit, Account Switching, P2P Watch Sync Only */
 (() => {
   "use strict";
 
   const BASE = {
     ACCOUNTS: "loopy_accounts_v2",
     ACTIVE_HANDLE: "loopy_active_handle_v2",
-    THEME: "loopy_theme_v2",
-    ACCENT: "loopy_accent_v2"
+    THEME: "loopy_theme_v2"
   };
 
-  // Helper to isolate all data per account handle so chats never leak
-  function acctKey(kind, handle) {
-    const h = normalizeHandle(handle || (profile && profile.handle) || "guest");
-    return `loopy_${kind}_${h}_v2`;
-  }
-
   const STORY_TTL = 24 * 60 * 60 * 1000;
-  const INVITE_TTL = 2 * 60 * 60 * 1000;
-  const STORY_DURATION_MS = 5000;
   const $ = (id) => document.getElementById(id);
 
   // Screens
@@ -42,29 +32,24 @@
   // Home
   const homeUserAvatar = $("home-user-avatar");
   const homeUserInitial = $("home-user-initial");
+  const homeAvatarInput = $("home-avatar-input");
   const newRoomQuickBtn = $("new-room-quick-btn");
   const homeMenuBtn = $("home-menu-btn");
   const homeMenuDrawer = $("home-menu-drawer");
   const menuAccountBtn = $("menu-account-btn");
-  const homeAvatarInput = $("home-avatar-input");
   const menuCreateRoomBtn = $("menu-create-room-btn");
   const menuJoinCodeBtn = $("menu-join-code-btn");
   const menuResetProfileBtn = $("menu-reset-profile-btn");
-  const oculonBar = $("oculon-bar");
-  const oculonToast = $("oculon-toast");
-  const realSearchInput = $("real-search-input");
-  const peopleSearchResults = $("people-search-results");
+  const searchInput = $("search-input");
   const chatsList = $("chats-list");
-  const roomsList = $("rooms-list");
-  const statusList = $("status-list");
-  const storiesTray = $("stories-tray");
-  const storyMineTitle = $("story-mine-title");
-  const storyMineSub = $("story-mine-sub");
-  const storyMineViewersBtn = $("story-mine-viewers-btn");
-  const storyMineAddBtn = $("story-mine-add-btn");
+  const chatsNewBtn = $("chats-new-btn");
+  const momentsList = $("moments-list");
+  const momentMineTitle = $("moment-mine-title");
+  const momentMineSub = $("moment-mine-sub");
   const openStoryCreatorBtn = $("open-story-creator-btn");
   const createRoomBtn = $("create-room-btn");
   const joinRoomBtn = $("join-room-btn");
+  const roomsList = $("rooms-list");
 
   // Room
   const backToHomeBtn = $("back-to-home-btn");
@@ -72,19 +57,11 @@
   const gcAvatar = $("gc-avatar");
   const gcTitle = $("gc-title");
   const gcStatus = $("gc-status");
-  const membersBtn = $("members-btn");
-  const memberCount = $("member-count");
-  const shareRoomBtn = $("share-room-btn");
   const toggleWatchBtn = $("toggle-watch-btn");
   const roomMenuBtn = $("room-menu-btn");
   const roomMenuDrawer = $("room-menu-drawer");
-  const closeRoomMenuBtn = $("close-room-menu-btn");
-  const roomAddPeopleBtn = $("room-add-people-btn");
-  const roomAvatarChangeInput = $("room-avatar-change-input");
+  const copyRoomKeyBtn = $("copy-room-key-btn");
   const leaveGcBtn = $("leave-gc-btn");
-  const membersDrawer = $("members-drawer");
-  const closeMembersBtn = $("close-members-btn");
-  const membersList = $("members-list");
   const watchDock = $("watch-dock");
   const localVideo = $("local-video");
   const embedFrame = $("embed-frame");
@@ -93,20 +70,14 @@
   const urlInput = $("url-input");
   const loadUrlBtn = $("load-url-btn");
   const syncNowBtn = $("sync-now-btn");
-  const syncStatusLine = $("sync-status-line");
-  const readyBtn = $("ready-btn");
   const chatFeed = $("chat-feed");
   const stickerDrawer = $("sticker-drawer");
-  const stickerStudioToggle = $("sticker-studio-toggle");
+  const stickerToggleBtn = $("sticker-toggle-btn");
   const closeStickerBtn = $("close-sticker-btn");
-  const stickerCreator = $("sticker-creator");
-  const stickerCanvas = $("sticker-canvas");
   const stickerFileInput = $("sticker-file-input");
   const stickerCaptionInput = $("sticker-caption-input");
   const saveCreatedStickerBtn = $("save-created-sticker-btn");
-  const cancelCreatorBtn = $("cancel-creator-btn");
   const stickerGrid = $("sticker-grid");
-  const stickerToggleBtn = $("sticker-toggle-btn");
   const msgInput = $("msg-input");
   const sendBtn = $("send-btn");
 
@@ -117,40 +88,30 @@
   const settingsAvatarInitial = $("settings-avatar-initial");
   const settingsUsernameLabel = $("settings-username-label");
   const settingsKeyLabel = $("settings-key-label");
+  const editDisplayNameInput = $("edit-display-name-input");
+  const saveDisplayNameBtn = $("save-display-name-btn");
   const themeModeSelect = $("theme-mode-select");
-  const friendsListBox = $("friends-list-box");
-  const blockedListBox = $("blocked-list-box");
-  const statFriends = $("stat-friends");
-  const statBlocked = $("stat-blocked");
+  const savedAccountsList = $("saved-accounts-list");
+  const signoutNewAccountBtn = $("signout-new-account-btn");
   const statRooms = $("stat-rooms");
-  const blockHandleInput = $("block-handle-input");
-  const blockHandleBtn = $("block-handle-btn");
+  const statStickers = $("stat-stickers");
+  const statMoments = $("stat-moments");
 
-  // Modals & Moments
+  // Modals
   const createRoomModal = $("create-room-modal");
-  const closeCreateModal = $("close-create-modal");
-  const roomPicInput = $("room-pic-input");
-  const roomPicPreview = $("room-pic-preview");
-  const roomPicPlaceholder = $("room-pic-placeholder");
   const newRoomName = $("new-room-name");
+  const closeCreateModal = $("close-create-modal");
   const confirmCreateRoom = $("confirm-create-room");
   const joinRoomModal = $("join-room-modal");
-  const closeJoinModal = $("close-join-modal");
   const joinKeyInput = $("join-key-input");
+  const closeJoinModal = $("close-join-modal");
   const confirmJoinRoom = $("confirm-join-room");
   const storyCreatorModal = $("story-creator-modal");
-  const closeStoryCreator = $("close-story-creator");
-  const storyStage = $("story-stage");
-  const storyStageImg = $("story-stage-img");
-  const storyStageCaption = $("story-stage-caption");
   const storyPhotoInput = $("story-photo-input");
+  const storyStageImg = $("story-stage-img");
   const storyCaptionInput = $("story-caption-input");
+  const closeStoryCreator = $("close-story-creator");
   const publishStoryBtn = $("publish-story-btn");
-  const storyViewer = $("story-viewer");
-  const storyViewerAuthor = $("story-viewer-author");
-  const storyViewerTime = $("story-viewer-time");
-  const storyViewerClose = $("story-viewer-close");
-  const storyViewerStage = $("story-viewer-stage");
 
   // State
   let accounts = loadJSON(BASE.ACCOUNTS, {});
@@ -159,17 +120,13 @@
   let rooms = [];
   let stickers = [];
   let stories = [];
-  let friends = [];
-  let blocked = [];
-  let activeTab = "chats";
   let activeRoom = null;
   let pendingAvatarData = "";
-  let pendingRoomPicData = "";
   let pendingKeyAccepted = false;
-  let creatorImageData = "";
   let draftStoryImg = "";
+  let pendingStickerData = "";
 
-  // PeerJS (STRICTLY FOR WATCH DOCK MOVIE SYNC)
+  // PeerJS (STRICTLY Watch Dock movie sync)
   let peer = null;
   let connections = new Map();
   let isHost = false;
@@ -187,8 +144,9 @@
       try {
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+          if (!req.result.objectStoreNames.contains(DB_STORE)) {
+            req.result.createObjectStore(DB_STORE);
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => resolve(null);
@@ -204,8 +162,7 @@
     if (!db) return loadJSON(key, fallback);
     return new Promise((resolve) => {
       try {
-        const tx = db.transaction(DB_STORE, "readonly");
-        const req = tx.objectStore(DB_STORE).get(key);
+        const req = db.transaction(DB_STORE, "readonly").objectStore(DB_STORE).get(key);
         req.onsuccess = () => resolve(req.result !== undefined ? req.result : loadJSON(key, fallback));
         req.onerror = () => resolve(loadJSON(key, fallback));
       } catch {
@@ -217,10 +174,7 @@
   async function dbSet(key, val) {
     const db = await openDB();
     if (!db) { saveJSON(key, val); return; }
-    try {
-      const tx = db.transaction(DB_STORE, "readwrite");
-      tx.objectStore(DB_STORE).put(val, key);
-    } catch {}
+    try { db.transaction(DB_STORE, "readwrite").objectStore(DB_STORE).put(val, key); } catch {}
   }
 
   function loadJSON(key, fallback) {
@@ -229,25 +183,11 @@
   function saveJSON(key, val) {
     try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
   }
-  function compressImage(dataUrl, maxWidth = 720, quality = 0.72) {
-    return new Promise((resolve) => {
-      if (!dataUrl || !dataUrl.startsWith("data:image/")) return resolve(dataUrl);
-      const img = new Image();
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / (img.width || maxWidth));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round((img.width || maxWidth) * scale));
-        canvas.height = Math.max(1, Math.round((img.height || maxWidth) * scale));
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
-      };
-      img.onerror = () => resolve(dataUrl);
-      img.src = dataUrl;
-    });
-  }
   function normalizeHandle(raw) {
     return String(raw || "").trim().replace(/^@+/, "").toLowerCase().replace(/[^a-z0-9_]/g, "_");
+  }
+  function acctKey(kind, handle) {
+    return `loopy_${kind}_${normalizeHandle(handle || (profile && profile.handle) || "guest")}_v2`;
   }
   function genCode(prefix = "LOOP") {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -258,18 +198,14 @@
   function nowTime() {
     return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   }
-  function showScreen(el) {
-    [setupScreen, homeScreen, appScreen, settingsScreen].forEach((s) => s && s.classList.remove("active"));
-    if (el) el.classList.add("active");
-  }
   function escapeHTML(str) {
     return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function readFileAsDataURL(file, cb) {
-    if (!file) return;
-    const r = new FileReader();
-    r.onload = () => cb(String(r.result || ""));
-    r.readAsDataURL(file);
+  function showScreen(el) {
+    [setupScreen, homeScreen, appScreen, settingsScreen].forEach((s) => s.classList.remove("active"));
+    el.classList.add("active");
+    homeMenuDrawer.classList.add("hidden");
+    roomMenuDrawer.classList.add("hidden");
   }
   function showToast(msg) {
     const el = document.createElement("div");
@@ -279,71 +215,88 @@
     document.body.appendChild(el);
     setTimeout(() => el.remove(), 1800);
   }
+  function readFileAsDataURL(file, cb) {
+    if (!file) return;
+    const r = new FileReader();
+    r.onload = () => cb(String(r.result || ""));
+    r.readAsDataURL(file);
+  }
+  function compressImage(dataUrl, maxWidth = 720, quality = 0.72) {
+    return new Promise((resolve) => {
+      if (!dataUrl || !dataUrl.startsWith("data:image/")) return resolve(dataUrl);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round((img.width || maxWidth) * scale));
+        canvas.height = Math.max(1, Math.round((img.height || maxWidth) * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+  }
 
-  // LOAD / SAVE ACCOUNT-ISOLATED DATA
+  // ACCOUNT-ISOLATED DATA
   async function loadAccountData(handle) {
     rooms = await dbGet(acctKey("rooms", handle), []);
     stickers = await dbGet(acctKey("stickers", handle), []);
     stories = await dbGet(acctKey("stories", handle), []);
-    friends = loadJSON(acctKey("friends", handle), []);
-    blocked = loadJSON(acctKey("blocked", handle), []);
-    ensureSeedRooms();
-  }
-  function saveRooms() { if (profile) dbSet(acctKey("rooms", profile.handle), rooms); }
-  function saveStickers() { if (profile) dbSet(acctKey("stickers", profile.handle), stickers); }
-  function saveStories() { if (profile) dbSet(acctKey("stories", profile.handle), stories); }
-  function saveFriends() { if (profile) saveJSON(acctKey("friends", profile.handle), friends); }
-  function saveBlocked() { if (profile) saveJSON(acctKey("blocked", profile.handle), blocked); }
-
-  function ensureSeedRooms() {
-    if (rooms.length === 0 && profile) {
+    if (rooms.length === 0) {
       rooms = [{
         id: "LOOP-88",
         name: "Movie Night GC",
         type: "room",
-        avatar: "",
-        owner: profile.handle,
-        members: [{ handle: profile.handle, name: profile.username, role: "owner", ready: false }],
-        messages: [{ id: "sys-1", sender: "System", type: "system", text: "Welcome to Loopy. Tap Watch above to sync a movie.", time: nowTime() }],
+        owner: handle,
+        messages: [{ id: "sys-1", sender: "System", type: "system", text: "Tap Watch above to load a movie and sync with friends.", time: nowTime() }],
         lastTime: nowTime()
       }];
-      saveRooms();
+      dbSet(acctKey("rooms", handle), rooms);
     }
   }
+  function saveRooms() { if (profile) dbSet(acctKey("rooms", profile.handle), rooms); }
+  function saveStickers() { if (profile) dbSet(acctKey("stickers", profile.handle), stickers); }
+  function saveStories() { if (profile) dbSet(acctKey("stories", profile.handle), stories); }
 
   // THEME
   function applyTheme() {
     const mode = localStorage.getItem(BASE.THEME) || "dark";
-    const accent = localStorage.getItem(BASE.ACCENT) || "emerald";
-    document.body.classList.remove("theme-system", "theme-dark", "theme-light");
+    document.body.classList.remove("theme-dark", "theme-light");
     document.body.classList.add(`theme-${mode}`);
-    document.body.setAttribute("data-accent", accent);
-    if (themeModeSelect) themeModeSelect.value = mode;
+    themeModeSelect.value = mode;
   }
-  if (themeModeSelect) themeModeSelect.addEventListener("change", () => { localStorage.setItem(BASE.THEME, themeModeSelect.value); applyTheme(); });
+  themeModeSelect.addEventListener("change", () => {
+    localStorage.setItem(BASE.THEME, themeModeSelect.value);
+    applyTheme();
+  });
 
-  // SETUP & LOGIN
-  function refreshGeneratedKey() { if (generatedKeyInput) generatedKeyInput.value = genCode("KEY"); setKeyAccepted(false); }
+  // SETUP
+  function refreshKey() {
+    generatedKeyInput.value = genCode("KEY");
+    setKeyAccepted(false);
+  }
   function setKeyAccepted(flag) {
     pendingKeyAccepted = flag;
-    if (!acceptKeyBtn) return;
     acceptKeyBtn.dataset.accepted = flag ? "true" : "false";
-    if (keyStatusHint) keyStatusHint.textContent = flag ? "Key accepted — password is optional" : "Accept key or enter a password";
-    if (pwReqLabel) pwReqLabel.textContent = flag ? "(optional)" : "(required unless key accepted)";
+    acceptKeyBtn.classList.toggle("accepted", flag);
+    keyStatusHint.textContent = flag ? "Key accepted — password is optional" : "Tap ✓ to accept key, or set a password below";
+    pwReqLabel.textContent = flag ? "(optional)" : "(required unless key accepted)";
   }
-  if (regenKeyBtn) regenKeyBtn.addEventListener("click", refreshGeneratedKey);
-  if (acceptKeyBtn) acceptKeyBtn.addEventListener("click", () => setKeyAccepted(!pendingKeyAccepted));
-  if (setupAvatarInput) setupAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+  regenKeyBtn.addEventListener("click", refreshKey);
+  acceptKeyBtn.addEventListener("click", () => setKeyAccepted(!pendingKeyAccepted));
+  setupAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
     pendingAvatarData = await compressImage(d, 360, 0.78);
-    if (setupAvatarPreview) { setupAvatarPreview.src = pendingAvatarData; setupAvatarPreview.classList.remove("hidden"); }
-    if (setupAvatarPlaceholder) setupAvatarPlaceholder.classList.add("hidden");
+    setupAvatarPreview.src = pendingAvatarData;
+    setupAvatarPreview.classList.remove("hidden");
+    setupAvatarPlaceholder.classList.add("hidden");
   }));
 
-  if (finishSetupBtn) finishSetupBtn.addEventListener("click", async () => {
-    const username = (usernameInput.value || "").trim();
+  finishSetupBtn.addEventListener("click", async () => {
+    const username = usernameInput.value.trim();
     const handle = normalizeHandle(username);
-    const keyVal = (generatedKeyInput.value || "").trim();
-    const password = (passwordInput.value || "").trim();
+    const keyVal = generatedKeyInput.value.trim();
+    const password = passwordInput.value.trim();
     if (!handle) return showToast("Enter your name");
     const existing = accounts[handle];
     if (existing) {
@@ -360,20 +313,24 @@
     activeHandle = handle;
     await loadAccountData(handle);
     syncProfileUI();
-    showScreen(homeScreen);
     renderAllHome();
+    showScreen(homeScreen);
   });
 
   function syncProfileUI() {
     if (!profile) return;
     const init = (profile.username[0] || "L").toUpperCase();
-    if (homeUserInitial) homeUserInitial.textContent = init;
-    if (settingsAvatarInitial) settingsAvatarInitial.textContent = init;
-    if (settingsUsernameLabel) settingsUsernameLabel.textContent = `${profile.username} (@${profile.handle})`;
-    if (settingsKeyLabel) settingsKeyLabel.textContent = profile.key ? `Key: ${profile.key}` : "Password protected";
-    const showImg = !!profile.avatar;
-    [homeUserAvatar, settingsAvatarImg].forEach((img) => { if (img) { if (showImg) img.src = profile.avatar; img.classList.toggle("hidden", !showImg); } });
-    [homeUserInitial, settingsAvatarInitial].forEach((el) => { if (el) el.classList.toggle("hidden", showImg); });
+    homeUserInitial.textContent = init;
+    settingsAvatarInitial.textContent = init;
+    settingsUsernameLabel.textContent = `${profile.username} (@${profile.handle})`;
+    settingsKeyLabel.textContent = profile.key ? `Key: ${profile.key}` : "Password protected";
+    editDisplayNameInput.value = profile.username;
+    const hasImg = !!profile.avatar;
+    [homeUserAvatar, settingsAvatarImg].forEach((img) => {
+      if (hasImg) img.src = profile.avatar;
+      img.classList.toggle("hidden", !hasImg);
+    });
+    [homeUserInitial, settingsAvatarInitial].forEach((el) => el.classList.toggle("hidden", hasImg));
   }
 
   async function updateAvatar(dataUrl) {
@@ -382,224 +339,346 @@
     accounts[profile.handle] = profile;
     saveJSON(BASE.ACCOUNTS, accounts);
     syncProfileUI();
-    renderStories();
   }
-  if (homeAvatarInput) homeAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
-  if (settingsAvatarInput) settingsAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
+  homeAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
+  settingsAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
 
-  // INJECT EDIT NAME + SWITCH ACCOUNT CONTROLS IN SETTINGS
-  function renderAccountControls() {
-    if (!settingsScreen || $("loopy-account-tools")) return;
-    const card = document.createElement("div");
-    card.id = "loopy-account-tools";
-    card.className = "settings-card";
-    card.style.flexDirection = "column";
-    card.style.alignItems = "stretch";
-    card.innerHTML = `
-      <strong style="font-size:15px;">Account & Switcher</strong>
-      <div style="display:flex;gap:8px;margin-top:6px;">
-        <input id="edit-display-name-input" type="text" placeholder="Change display name" style="flex:1;" />
-        <button type="button" id="save-display-name-btn" class="btn-primary">Save</button>
-      </div>
-      <div id="saved-accounts-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
-      <button type="button" id="signout-new-account-btn" class="mini-pill-btn danger" style="margin-top:6px;">Sign Out / Add New Account</button>
-    `;
-    settingsScreen.appendChild(card);
-
-    $("save-display-name-btn").addEventListener("click", () => {
-      const next = $("edit-display-name-input").value.trim();
-      if (!next || !profile) return;
-      profile.username = next;
-      accounts[profile.handle] = profile;
-      saveJSON(BASE.ACCOUNTS, accounts);
-      syncProfileUI();
-      showToast("Name updated");
-    });
-
-    $("signout-new-account-btn").addEventListener("click", () => {
-      localStorage.removeItem(BASE.ACTIVE_HANDLE);
-      activeHandle = "";
-      profile = null;
-      rooms = []; stickers = []; stories = [];
-      refreshGeneratedKey();
-      showScreen(setupScreen);
-    });
-  }
-
-  function refreshSavedAccountsUI() {
-    const box = $("saved-accounts-list");
-    if (!box) return;
-    const list = Object.values(accounts);
-    box.innerHTML = list.map((a) => `
-      <div class="member-row" style="margin:0;">
-        <span><strong>${escapeHTML(a.username)}</strong> <small style="color:var(--text-muted)">@${escapeHTML(a.handle)}</small></span>
-        <button type="button" class="mini-pill-btn" data-switch-acct="${escapeHTML(a.handle)}" ${profile && a.handle === profile.handle ? "disabled style='opacity:0.5'" : ""}>
-          ${profile && a.handle === profile.handle ? "Active" : "Switch"}
-        </button>
-      </div>
-    `).join("");
-    box.querySelectorAll("[data-switch-acct]").forEach((btn) => btn.addEventListener("click", async () => {
-      const h = btn.dataset.switchAcct;
-      if (!accounts[h]) return;
-      profile = accounts[h];
-      activeHandle = h;
-      localStorage.setItem(BASE.ACTIVE_HANDLE, h);
-      await loadAccountData(h);
-      syncProfileUI();
-      renderSettingsLists();
-      refreshSavedAccountsUI();
-      showScreen(homeScreen);
-      renderAllHome();
-    }));
-  }
-
-  // NAV
+  // NAV & TABS
   document.querySelectorAll(".nav-tab").forEach((tab) => tab.addEventListener("click", () => {
-    activeTab = tab.dataset.tab;
+    const target = tab.dataset.tab;
     document.querySelectorAll(".nav-tab").forEach((t) => t.classList.toggle("active", t === tab));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${activeTab}`));
-    if (activeTab === "status") renderStories();
+    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${target}`));
+    if (target === "moments") renderMoments();
   }));
-  if (homeMenuBtn) homeMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); homeMenuDrawer.classList.toggle("hidden"); });
-  if (menuAccountBtn) menuAccountBtn.addEventListener("click", () => {
-    homeMenuDrawer.classList.add("hidden");
-    renderAccountControls();
-    renderSettingsLists();
-    refreshSavedAccountsUI();
-    showScreen(settingsScreen);
-  });
-  if (settingsBackBtn) settingsBackBtn.addEventListener("click", () => { showScreen(homeScreen); renderAllHome(); });
-  if (menuCreateRoomBtn) menuCreateRoomBtn.addEventListener("click", () => { homeMenuDrawer.classList.add("hidden"); openCreateRoomModal(); });
-  if (newRoomQuickBtn) newRoomQuickBtn.addEventListener("click", openCreateRoomModal);
-  if (createRoomBtn) createRoomBtn.addEventListener("click", openCreateRoomModal);
-  if (menuJoinCodeBtn) menuJoinCodeBtn.addEventListener("click", () => { homeMenuDrawer.classList.add("hidden"); joinRoomModal.classList.remove("hidden"); });
-  if (joinRoomBtn) joinRoomBtn.addEventListener("click", () => joinRoomModal.classList.remove("hidden"));
-  if (menuResetProfileBtn) menuResetProfileBtn.addEventListener("click", () => {
-    homeMenuDrawer.classList.add("hidden");
-    localStorage.removeItem(BASE.ACTIVE_HANDLE);
-    profile = null; activeHandle = ""; rooms = [];
-    refreshGeneratedKey();
-    showScreen(setupScreen);
+
+  homeMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); homeMenuDrawer.classList.toggle("hidden"); });
+  document.addEventListener("click", (e) => {
+    if (!homeMenuDrawer.contains(e.target) && e.target !== homeMenuBtn) homeMenuDrawer.classList.add("hidden");
+    if (!roomMenuDrawer.contains(e.target) && e.target !== roomMenuBtn) roomMenuDrawer.classList.add("hidden");
   });
 
-  // HOME LISTS
-  function renderAllHome() { renderChatsList(); renderRoomsList(); renderStories(); }
-  function renderInboxRow(r) {
-    const last = r.messages[r.messages.length - 1];
-    const sub = last ? (last.type === "sticker" ? "Sticker" : `${last.sender}: ${last.text}`) : `Room key: ${r.id}`;
-    return `<div class="inbox-row" data-open-room="${escapeHTML(r.id)}"><div class="row-avatar">${r.avatar ? `<img src="${r.avatar}" alt="" />` : escapeHTML((r.name[0] || "R").toUpperCase())}</div><div class="row-body"><div class="row-top"><span class="row-title">${escapeHTML(r.name)}</span><span class="row-time">${escapeHTML(r.lastTime || "")}</span></div><div class="row-sub">${escapeHTML(sub)}</div></div></div>`;
+  menuAccountBtn.addEventListener("click", () => { renderSettings(); showScreen(settingsScreen); });
+  settingsBackBtn.addEventListener("click", () => { renderAllHome(); showScreen(homeScreen); });
+  menuCreateRoomBtn.addEventListener("click", () => createRoomModal.classList.remove("hidden"));
+  newRoomQuickBtn.addEventListener("click", () => createRoomModal.classList.remove("hidden"));
+  chatsNewBtn.addEventListener("click", () => createRoomModal.classList.remove("hidden"));
+  createRoomBtn.addEventListener("click", () => createRoomModal.classList.remove("hidden"));
+  menuJoinCodeBtn.addEventListener("click", () => joinRoomModal.classList.remove("hidden"));
+  joinRoomBtn.addEventListener("click", () => joinRoomModal.classList.remove("hidden"));
+
+  function signOut() {
+    localStorage.removeItem(BASE.ACTIVE_HANDLE);
+    profile = null;
+    activeHandle = "";
+    rooms = [];
+    stickers = [];
+    stories = [];
+    pendingAvatarData = "";
+    usernameInput.value = "";
+    passwordInput.value = "";
+    refreshKey();
+    showScreen(setupScreen);
   }
-  function renderChatsList(filter = "") {
-    if (!chatsList) return;
-    const list = rooms.filter((r) => !filter || r.name.toLowerCase().includes(filter));
-    chatsList.innerHTML = list.length ? list.map(renderInboxRow).join("") : `<div class="system-pill">No rooms yet.</div>`;
+  menuResetProfileBtn.addEventListener("click", signOut);
+  signoutNewAccountBtn.addEventListener("click", signOut);
+
+  // SEARCH & LISTS
+  searchInput.addEventListener("input", () => {
+    renderChats();
+    renderRooms();
+  });
+
+  function rowHTML(r) {
+    const last = r.messages[r.messages.length - 1];
+    const sub = last ? (last.type === "sticker" ? "Sticker" : `${last.sender}: ${last.text}`) : `Key: ${r.id}`;
+    return `
+      <div class="inbox-row clickable" data-open-room="${escapeHTML(r.id)}">
+        <div class="avatar-circle sm">${escapeHTML((r.name[0] || "R").toUpperCase())}</div>
+        <div class="row-body">
+          <div class="row-top">
+            <span class="row-title">${escapeHTML(r.name)}</span>
+            <span class="row-time">${escapeHTML(r.lastTime || "")}</span>
+          </div>
+          <div class="row-sub">${escapeHTML(sub)}</div>
+        </div>
+      </div>`;
+  }
+
+  function renderChats() {
+    const q = searchInput.value.trim().toLowerCase();
+    const list = rooms.filter((r) => !q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
+    chatsList.innerHTML = list.length ? list.map(rowHTML).join("") : `<div class="system-pill">No chats yet.</div>`;
     chatsList.querySelectorAll("[data-open-room]").forEach((el) => el.addEventListener("click", () => openRoom(el.dataset.openRoom)));
   }
-  function renderRoomsList(filter = "") {
-    if (!roomsList) return;
-    const list = rooms.filter((r) => r.type === "room" && (!filter || r.name.toLowerCase().includes(filter)));
-    roomsList.innerHTML = list.length ? list.map(renderInboxRow).join("") : `<div class="system-pill">No rooms yet.</div>`;
+
+  function renderRooms() {
+    const q = searchInput.value.trim().toLowerCase();
+    const list = rooms.filter((r) => r.type === "room" && (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)));
+    roomsList.innerHTML = list.length ? list.map(rowHTML).join("") : `<div class="system-pill">No rooms yet.</div>`;
     roomsList.querySelectorAll("[data-open-room]").forEach((el) => el.addEventListener("click", () => openRoom(el.dataset.openRoom)));
   }
 
-  // ROOMS
-  function openCreateRoomModal() { pendingRoomPicData = ""; createRoomModal.classList.remove("hidden"); }
-  if (closeCreateModal) closeCreateModal.addEventListener("click", () => createRoomModal.classList.add("hidden"));
-  if (closeJoinModal) closeJoinModal.addEventListener("click", () => joinRoomModal.classList.add("hidden"));
-  if (roomPicInput) roomPicInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
-    pendingRoomPicData = await compressImage(d, 480, 0.75);
-    if (roomPicPreview) { roomPicPreview.src = pendingRoomPicData; roomPicPreview.classList.remove("hidden"); }
-    if (roomPicPlaceholder) roomPicPlaceholder.classList.add("hidden");
-  }));
-  if (confirmCreateRoom) confirmCreateRoom.addEventListener("click", () => {
-    const name = (newRoomName.value || "").trim() || "Watch Room";
+  function renderMoments() {
+    stories = stories.filter((s) => Date.now() - s.createdAt < STORY_TTL);
+    saveStories();
+    const mine = stories.filter((s) => profile && s.handle === profile.handle);
+    momentMineTitle.textContent = mine.length ? `My Moments (${mine.length})` : "My Moment";
+    momentMineSub.textContent = mine.length ? "Expires after 24 hours" : "Share a 24h photo or text drop";
+    momentsList.innerHTML = stories.length ? stories.map((s) => `
+      <div class="inbox-row">
+        <div class="avatar-circle sm">${escapeHTML((s.author[0] || "M").toUpperCase())}</div>
+        <div class="row-body">
+          <div class="row-top">
+            <span class="row-title">${escapeHTML(s.author)}</span>
+            <span class="row-time">${escapeHTML(s.timeLabel)}</span>
+          </div>
+          <div class="row-sub">${escapeHTML(s.caption || "Photo drop")}</div>
+        </div>
+      </div>`).join("") : `<div class="system-pill">No active moments yet.</div>`;
+  }
+
+  function renderAllHome() {
+    renderChats();
+    renderRooms();
+    renderMoments();
+  }
+
+  // CREATE / JOIN ROOM
+  closeCreateModal.addEventListener("click", () => createRoomModal.classList.add("hidden"));
+  confirmCreateRoom.addEventListener("click", () => {
+    const name = newRoomName.value.trim() || "Watch Room";
     const id = genCode("LOOP");
-    rooms.unshift({ id, name, type: "room", avatar: pendingRoomPicData || "", owner: profile.handle, members: [{ handle: profile.handle, name: profile.username, role: "owner", ready: false }], messages: [{ id: `sys-${Date.now()}`, sender: "System", type: "system", text: `Room key: ${id}`, time: nowTime() }], lastTime: nowTime() });
-    saveRooms(); createRoomModal.classList.add("hidden"); renderAllHome(); openRoom(id);
-  });
-  if (confirmJoinRoom) confirmJoinRoom.addEventListener("click", () => {
-    const code = (joinKeyInput.value || "").trim().toUpperCase();
-    if (!code) return showToast("Enter a room key");
-    if (!rooms.find((r) => r.id === code)) {
-      rooms.unshift({ id: code, name: `Room ${code}`, type: "room", avatar: "", owner: "remote-host", members: [{ handle: profile.handle, name: profile.username, role: "member", ready: false }], messages: [{ id: `sys-${Date.now()}`, sender: "System", type: "system", text: `Joined room ${code}`, time: nowTime() }], lastTime: nowTime() });
-      saveRooms();
-    }
-    joinRoomModal.classList.add("hidden"); joinKeyInput.value = ""; openRoom(code);
+    rooms.unshift({
+      id,
+      name,
+      type: "room",
+      owner: profile.handle,
+      messages: [{ id: `sys-${Date.now()}`, sender: "System", type: "system", text: `Room key: ${id}`, time: nowTime() }],
+      lastTime: nowTime()
+    });
+    saveRooms();
+    newRoomName.value = "";
+    createRoomModal.classList.add("hidden");
+    renderAllHome();
+    openRoom(id);
   });
 
+  closeJoinModal.addEventListener("click", () => joinRoomModal.classList.add("hidden"));
+  confirmJoinRoom.addEventListener("click", () => {
+    const code = joinKeyInput.value.trim().toUpperCase();
+    if (!code) return showToast("Enter a room key");
+    if (!rooms.find((r) => r.id === code)) {
+      rooms.unshift({
+        id: code,
+        name: `Room ${code}`,
+        type: "room",
+        owner: "remote-host",
+        messages: [{ id: `sys-${Date.now()}`, sender: "System", type: "system", text: `Joined room ${code}`, time: nowTime() }],
+        lastTime: nowTime()
+      });
+      saveRooms();
+    }
+    joinKeyInput.value = "";
+    joinRoomModal.classList.add("hidden");
+    openRoom(code);
+  });
+
+  // OPEN ROOM
   function openRoom(roomId) {
     activeRoom = rooms.find((r) => r.id === roomId);
     if (!activeRoom) return;
-    showScreen(appScreen);
-    if (gcTitle) gcTitle.textContent = activeRoom.name;
-    if (gcStatus) gcStatus.textContent = `Room: ${activeRoom.id}`;
+    gcTitle.textContent = activeRoom.name;
+    gcStatus.textContent = `Room: ${activeRoom.id}`;
+    gcAvatar.textContent = (activeRoom.name[0] || "R").toUpperCase();
     isHost = activeRoom.owner === profile.handle;
-    if (syncNowBtn) syncNowBtn.classList.toggle("hidden", isHost);
+    syncNowBtn.classList.toggle("hidden", isHost);
+    stickerDrawer.classList.add("hidden");
     renderMessages();
     initWatchPeer(activeRoom.id);
+    showScreen(appScreen);
   }
-  if (backToHomeBtn) backToHomeBtn.addEventListener("click", () => { showScreen(homeScreen); renderAllHome(); });
-  if (leaveGcBtn) leaveGcBtn.addEventListener("click", () => { showScreen(homeScreen); renderAllHome(); });
-  if (toggleWatchBtn) toggleWatchBtn.addEventListener("click", () => watchDock.classList.toggle("hidden"));
+  backToHomeBtn.addEventListener("click", () => { renderAllHome(); showScreen(homeScreen); });
+  leaveGcBtn.addEventListener("click", () => { renderAllHome(); showScreen(homeScreen); });
+  roomMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); roomMenuDrawer.classList.toggle("hidden"); });
+  copyRoomKeyBtn.addEventListener("click", () => {
+    if (activeRoom) navigator.clipboard?.writeText(activeRoom.id).catch(() => {});
+    roomMenuDrawer.classList.add("hidden");
+    showToast("Room key copied");
+  });
+  toggleWatchBtn.addEventListener("click", () => watchDock.classList.toggle("hidden"));
 
-  // MESSAGES (Local until Supabase is wired)
+  // MESSAGES & STICKERS
   function pushMessage(msg) {
     if (!activeRoom) return;
     activeRoom.messages.push(msg);
     activeRoom.lastTime = msg.time || nowTime();
     saveRooms();
     renderMessages();
-    if (chatFeed) chatFeed.scrollTop = chatFeed.scrollHeight;
+    chatFeed.scrollTop = chatFeed.scrollHeight;
   }
   function renderMessages() {
-    if (!activeRoom || !chatFeed) return;
+    if (!activeRoom) return;
     chatFeed.innerHTML = activeRoom.messages.map((m) => {
       if (m.type === "system") return `<div class="system-pill">${escapeHTML(m.text)}</div>`;
       const isMe = m.sender === profile.username;
-      const body = m.type === "sticker" ? `<img src="${m.data}" class="sticker-img" alt="Sticker" />` : `<div>${escapeHTML(m.text)}</div>`;
-      return `<div class="msg-bubble ${isMe ? "me" : "other"}">${body}<span class="msg-time">${escapeHTML(m.time || "")}</span></div>`;
+      const body = m.type === "sticker"
+        ? `<img src="${m.data}" class="sticker-img" alt="Sticker" />`
+        : `<div>${escapeHTML(m.text)}</div>`;
+      return `<div class="msg-bubble ${isMe ? "me" : ""}">${body}<span class="msg-time">${escapeHTML(m.time || "")}</span></div>`;
     }).join("");
   }
   function sendMessage() {
-    const text = (msgInput.value || "").trim();
+    const text = msgInput.value.trim();
     if (!text || !activeRoom) return;
     msgInput.value = "";
     pushMessage({ id: `m-${Date.now()}`, sender: profile.username, type: "text", text, time: nowTime() });
   }
-  if (sendBtn) sendBtn.addEventListener("click", sendMessage);
-  if (msgInput) msgInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+  sendBtn.addEventListener("click", sendMessage);
+  msgInput.addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
 
-  // STORIES
-  function pruneStories() {
-    const cutoff = Date.now() - STORY_TTL;
-    stories = stories.filter((s) => s.createdAt > cutoff);
-    saveStories();
-  }
-  function renderStories() {
-    pruneStories();
-    if (!statusList) return;
-    statusList.innerHTML = stories.length ? stories.map((s) => `<div class="inbox-row" data-view-story="${escapeHTML(s.id)}"><div class="row-avatar">${escapeHTML((s.author[0] || "M").toUpperCase())}</div><div class="row-body"><div class="row-top"><span class="row-title">${escapeHTML(s.author)}</span><span class="row-time">${escapeHTML(s.timeLabel)}</span></div><div class="row-sub">${escapeHTML(s.caption || "Photo drop")}</div></div></div>`).join("") : `<div class="system-pill">No moments yet.</div>`;
-  }
-  if (openStoryCreatorBtn) openStoryCreatorBtn.addEventListener("click", () => storyCreatorModal.classList.remove("hidden"));
-  if (closeStoryCreator) closeStoryCreator.addEventListener("click", () => storyCreatorModal.classList.add("hidden"));
-  if (storyPhotoInput) storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
-    draftStoryImg = await compressImage(d, 720, 0.72);
-    if (storyStageImg) { storyStageImg.src = draftStoryImg; storyStageImg.classList.remove("hidden"); }
+  stickerToggleBtn.addEventListener("click", () => {
+    stickerDrawer.classList.toggle("hidden");
+    renderStickers();
+  });
+  closeStickerBtn.addEventListener("click", () => stickerDrawer.classList.add("hidden"));
+  stickerFileInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    pendingStickerData = await compressImage(d, 400, 0.8);
+    showToast("Sticker image ready");
   }));
-  if (publishStoryBtn) publishStoryBtn.addEventListener("click", () => {
-    if (!draftStoryImg && !(storyCaptionInput.value || "").trim()) return showToast("Add a photo or caption");
-    stories.unshift({ id: `st-${Date.now()}`, handle: profile.handle, author: profile.username, img: draftStoryImg, caption: (storyCaptionInput.value || "").trim(), createdAt: Date.now(), timeLabel: nowTime() });
-    saveStories(); draftStoryImg = ""; storyCreatorModal.classList.add("hidden"); renderStories();
+  saveCreatedStickerBtn.addEventListener("click", () => {
+    const cap = stickerCaptionInput.value.trim();
+    if (!pendingStickerData && !cap) return showToast("Pick an image or type a caption");
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext("2d");
+    const finish = () => {
+      if (cap) {
+        ctx.font = "bold 28px sans-serif";
+        ctx.textAlign = "center";
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = "#000";
+        ctx.strokeText(cap, 128, 224);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(cap, 128, 224);
+      }
+      stickers.unshift({ id: `stk-${Date.now()}`, data: canvas.toDataURL("image/png") });
+      saveStickers();
+      pendingStickerData = "";
+      stickerCaptionInput.value = "";
+      renderStickers();
+      showToast("Sticker saved");
+    };
+    if (pendingStickerData) {
+      const img = new Image();
+      img.onload = () => { ctx.drawImage(img, 0, 0, 256, 256); finish(); };
+      img.src = pendingStickerData;
+    } else {
+      ctx.fillStyle = "#1a252c";
+      ctx.fillRect(0, 0, 256, 256);
+      finish();
+    }
+  });
+  function renderStickers() {
+    stickerGrid.innerHTML = stickers.length
+      ? stickers.map((s) => `<div class="sticker-tile" data-send-stk="${escapeHTML(s.id)}"><img src="${s.data}" alt="Sticker" /></div>`).join("")
+      : `<div class="muted small" style="grid-column:1/-1;text-align:center;padding:8px;">No stickers yet</div>`;
+    stickerGrid.querySelectorAll("[data-send-stk]").forEach((tile) => tile.addEventListener("click", () => {
+      const s = stickers.find((x) => x.id === tile.dataset.sendStk);
+      if (!s || !activeRoom) return;
+      pushMessage({ id: `sm-${Date.now()}`, sender: profile.username, type: "sticker", data: s.data, time: nowTime() });
+      stickerDrawer.classList.add("hidden");
+    }));
+  }
+
+  // MOMENTS CREATOR
+  openStoryCreatorBtn.addEventListener("click", () => storyCreatorModal.classList.remove("hidden"));
+  closeStoryCreator.addEventListener("click", () => storyCreatorModal.classList.add("hidden"));
+  storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+    draftStoryImg = await compressImage(d, 720, 0.72);
+    storyStageImg.src = draftStoryImg;
+    storyStageImg.classList.remove("hidden");
+  }));
+  publishStoryBtn.addEventListener("click", () => {
+    const caption = storyCaptionInput.value.trim();
+    if (!draftStoryImg && !caption) return showToast("Add a photo or caption");
+    stories.unshift({ id: `st-${Date.now()}`, handle: profile.handle, author: profile.username, img: draftStoryImg, caption, createdAt: Date.now(), timeLabel: nowTime() });
+    saveStories();
+    draftStoryImg = "";
+    storyStageImg.classList.add("hidden");
+    storyCaptionInput.value = "";
+    storyCreatorModal.classList.add("hidden");
+    renderMoments();
+    showToast("Moment posted");
   });
 
-  // SETTINGS STATS
-  function renderSettingsLists() {
-    if (statFriends) statFriends.textContent = friends.length;
-    if (statBlocked) statBlocked.textContent = blocked.length;
-    if (statRooms) statRooms.textContent = rooms.filter((r) => r.type === "room").length;
+  // SETTINGS & ACCOUNT SWITCHER
+  saveDisplayNameBtn.addEventListener("click", () => {
+    const next = editDisplayNameInput.value.trim();
+    if (!next || !profile) return;
+    profile.username = next;
+    accounts[profile.handle] = profile;
+    saveJSON(BASE.ACCOUNTS, accounts);
+    syncProfileUI();
+    showToast("Name updated");
+  });
+
+  function renderSettings() {
+    syncProfileUI();
+    statRooms.textContent = rooms.length;
+    statStickers.textContent = stickers.length;
+    statMoments.textContent = stories.length;
+    const list = Object.values(accounts);
+    savedAccountsList.innerHTML = list.map((a) => `
+      <div class="inbox-row" style="padding:10px 12px;">
+        <div class="avatar-circle sm">${escapeHTML((a.username[0] || "U").toUpperCase())}</div>
+        <div class="row-body">
+          <div class="row-title">${escapeHTML(a.username)}</div>
+          <div class="row-sub">@${escapeHTML(a.handle)}</div>
+        </div>
+        <button type="button" class="mini-pill" data-switch="${escapeHTML(a.handle)}" ${profile && a.handle === profile.handle ? "disabled style='opacity:0.5'" : ""}>
+          ${profile && a.handle === profile.handle ? "Active" : "Switch"}
+        </button>
+      </div>`).join("");
+    savedAccountsList.querySelectorAll("[data-switch]").forEach((btn) => btn.addEventListener("click", async () => {
+      const h = btn.dataset.switch;
+      if (!accounts[h]) return;
+      profile = accounts[h];
+      activeHandle = h;
+      localStorage.setItem(BASE.ACTIVE_HANDLE, h);
+      await loadAccountData(h);
+      renderSettings();
+      renderAllHome();
+      showScreen(homeScreen);
+      showToast(`Switched to @${h}`);
+    }));
   }
 
-  // PEERJS — STRICTLY FOR WATCH DOCK MOVIE SYNC
+  // WATCH DOCK — PeerJS strictly for movie playback sync
+  filePicker.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    embedFrame.classList.add("hidden");
+    videoPlaceholder.classList.add("hidden");
+    localVideo.src = URL.createObjectURL(file);
+    localVideo.classList.remove("hidden");
+    localVideo.play().catch(() => {});
+  });
+  loadUrlBtn.addEventListener("click", () => {
+    const raw = urlInput.value.trim();
+    if (!raw) return;
+    const yt = raw.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+    videoPlaceholder.classList.add("hidden");
+    if (yt) {
+      localVideo.classList.add("hidden");
+      embedFrame.src = `https://www.youtube.com/embed/${yt[1]}?autoplay=1`;
+      embedFrame.classList.remove("hidden");
+    } else {
+      embedFrame.classList.add("hidden");
+      localVideo.src = raw;
+      localVideo.classList.remove("hidden");
+    }
+  });
   function initWatchPeer(roomId) {
     if (typeof Peer === "undefined") return;
     try {
@@ -609,9 +688,9 @@
       peer.on("connection", (conn) => {
         connections.set(conn.peer, conn);
         conn.on("data", (d) => {
-          if (d && (d.type === "sync" || d.type === "media_meta") && !isHost) {
-            hostTime = d.time || hostTime;
-            hostDuration = d.duration || hostDuration;
+          if (d && d.type === "sync" && !isHost) {
+            hostTime = d.time || 0;
+            hostDuration = d.duration || 0;
           }
         });
         conn.on("close", () => connections.delete(conn.peer));
@@ -622,16 +701,15 @@
       });
     } catch {}
   }
-  function broadcastWatch(data) { connections.forEach((c) => { if (c.open) c.send(data); }); }
-  if (localVideo) localVideo.addEventListener("timeupdate", () => {
+  localVideo.addEventListener("timeupdate", () => {
     if (isHost) {
-      hostTime = localVideo.currentTime;
-      hostDuration = localVideo.duration || hostDuration;
-      broadcastWatch({ type: "sync", time: hostTime, duration: hostDuration, paused: localVideo.paused });
+      connections.forEach((c) => {
+        if (c.open) c.send({ type: "sync", time: localVideo.currentTime, duration: localVideo.duration || 0 });
+      });
     }
   });
-  if (syncNowBtn) syncNowBtn.addEventListener("click", () => {
-    if (!localVideo || localVideo.classList.contains("hidden") || !hostDuration) return showToast("Load matching video first");
+  syncNowBtn.addEventListener("click", () => {
+    if (localVideo.classList.contains("hidden") || !hostDuration) return showToast("Load the matching video first");
     localVideo.currentTime = hostTime;
     showToast(`Synced to ${Math.floor(hostTime)}s`);
   });
@@ -639,12 +717,12 @@
   // BOOT
   (async () => {
     applyTheme();
-    refreshGeneratedKey();
+    refreshKey();
     if (profile) {
       await loadAccountData(profile.handle);
       syncProfileUI();
-      showScreen(homeScreen);
       renderAllHome();
+      showScreen(homeScreen);
     } else {
       showScreen(setupScreen);
     }
