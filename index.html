@@ -15,7 +15,8 @@
       --text: #eef3f7;
       --text-muted: #90a1ad;
       --accent: #00a884;
-      --accent-soft: rgba(0, 168, 132, 0.16);
+      --accent-soft: rgba(0, 168, 132, 0.18);
+      --story-ring: #ff4d6d;
       --danger: #ff5c6c;
       --danger-soft: rgba(255, 92, 108, 0.16);
       --r-xl: 26px;
@@ -84,17 +85,8 @@
       flex-direction: column;
       gap: 16px;
     }
-    .setup-brand {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .setup-avatar-picker {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
+    .setup-brand { display: flex; align-items: center; gap: 14px; }
+    .setup-avatar-picker { display: flex; flex-direction: column; align-items: center; gap: 6px; }
     .setup-brand h1 { font-size: 28px; font-weight: 800; }
     .field-group { display: flex; flex-direction: column; gap: 6px; }
     .field-group label { font-size: 13px; font-weight: 600; color: var(--text-muted); }
@@ -120,21 +112,26 @@
     .header-title { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .header-sub { font-size: 12px; color: var(--text-muted); }
 
-    /* Avatars & Buttons */
+    /* Avatars & Story Rings */
     .avatar-circle {
       border-radius: 50%;
       background: var(--surface-soft);
-      border: 1px solid var(--border);
+      border: 2px solid var(--border);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-weight: 800;
       overflow: hidden;
       flex-shrink: 0;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
-    .avatar-circle.sm { width: 42px; height: 42px; font-size: 16px; }
-    .avatar-circle.lg { width: 64px; height: 64px; font-size: 24px; }
+    .avatar-circle.sm { width: 44px; height: 44px; font-size: 16px; }
+    .avatar-circle.lg { width: 66px; height: 66px; font-size: 24px; }
     .avatar-circle img { width: 100%; height: 100%; object-fit: cover; }
+    .avatar-circle.has-moment {
+      border-color: var(--ring-color, var(--story-ring));
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring-color, var(--story-ring)) 35%, transparent);
+    }
     .clickable { cursor: pointer; }
 
     .icon-btn {
@@ -237,7 +234,13 @@
       justify-content: space-between;
       padding: 2px 4px;
     }
-    .section-head h2 { font-size: 14px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+    .section-head h2 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
 
     .dual-actions { display: flex; gap: 10px; }
     .dual-actions > * { flex: 1; }
@@ -282,10 +285,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .nav-tab.active {
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
+    .nav-tab.active { background: var(--accent-soft); color: var(--accent); }
 
     /* Watch Dock & Chat */
     .watch-dock {
@@ -332,7 +332,7 @@
     }
     .msg-bubble.me {
       background: var(--accent-soft);
-      border-color: rgba(0, 168, 132, 0.35);
+      border-color: color-mix(in srgb, var(--accent) 45%, transparent);
       align-self: flex-end;
     }
     .msg-time { display: block; margin-top: 4px; font-size: 11px; color: var(--text-muted); text-align: right; }
@@ -372,7 +372,7 @@
     }
     .composer input { flex: 1; }
 
-    /* Settings */
+    /* Settings & CPM1-style Swatch Box */
     .settings-body {
       flex: 1;
       overflow-y: auto;
@@ -387,35 +387,131 @@
     .stat-box { display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .stat-box strong { font-size: 20px; }
 
-    /* Modals */
+    .swatch-box {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--r-lg);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .swatch-btn {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 14px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .swatch-btn.active {
+      border-color: #ffffff;
+      transform: scale(1.06);
+      box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55);
+    }
+    .custom-color-row { display: flex; align-items: center; gap: 10px; }
+    .custom-color-row input[type="color"] {
+      width: 56px;
+      height: 44px;
+      padding: 3px;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
+    /* Modals & Moments Studio / Viewer */
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.65);
+      background: rgba(0, 0, 0, 0.72);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
+      padding: 16px;
       z-index: 80;
     }
     .modal-card {
       width: 100%;
-      max-width: 380px;
+      max-width: 410px;
+      max-height: 90dvh;
+      overflow-y: auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--r-xl);
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
     }
-    .moment-preview {
+    .moment-canvas {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 5;
+      border-radius: var(--r-lg);
+      overflow: hidden;
       display: flex;
-      flex-direction: column;
       align-items: center;
-      gap: 10px;
+      justify-content: center;
+      padding: 18px;
+      background-size: cover;
+      background-position: center;
+      border: 2px solid var(--ring-color, var(--accent));
     }
-    .moment-preview img { max-height: 180px; border-radius: 16px; }
+    .moment-canvas img.bg-photo,
+    .moment-canvas video.bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+    }
+    .moment-overlay-caption {
+      position: relative;
+      z-index: 2;
+      padding: 10px 16px;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, 0.48);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 700;
+      text-align: center;
+      max-width: 90%;
+    }
+    .moment-overlay-sticker {
+      position: relative;
+      z-index: 2;
+      width: 86px;
+      height: 86px;
+      object-fit: contain;
+      margin-top: 8px;
+      filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.55));
+    }
+    .moment-media-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: var(--r-pill);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toggle-pill input { width: auto; margin: 0; }
+    .moment-sticker-strip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .moment-sticker-strip img {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--surface-soft);
+      padding: 4px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   </style>
 </head>
 <body class="theme-dark" data-accent="emerald">
@@ -468,7 +564,7 @@
   <section id="home-screen" class="screen">
     <header class="app-header">
       <div class="header-left">
-        <label class="avatar-circle sm clickable" for="home-avatar-input" title="Change photo">
+        <label id="home-avatar-ring" class="avatar-circle sm clickable" for="home-avatar-input" title="Change photo / View Moment">
           <img id="home-user-avatar" class="hidden" alt="You" />
           <span id="home-user-initial">L</span>
         </label>
@@ -503,9 +599,15 @@
 
       <div id="tab-moments" class="tab-panel">
         <div class="moment-hero-card">
-          <div>
-            <strong id="moment-mine-title">My Moment</strong>
-            <div id="moment-mine-sub" class="muted small">Share a 24h photo or text drop</div>
+          <div class="header-left">
+            <div id="moment-mine-ring" class="avatar-circle sm">
+              <img id="moment-mine-avatar" class="hidden" alt="My Moment" />
+              <span id="moment-mine-initial">L</span>
+            </div>
+            <div>
+              <strong id="moment-mine-title">My Moment</strong>
+              <div id="moment-mine-sub" class="muted small">Share a 24h photo, video, or text drop</div>
+            </div>
           </div>
           <button type="button" id="open-story-creator-btn" class="pill-btn primary-btn">New Drop</button>
         </div>
@@ -608,7 +710,7 @@
 
     <div class="settings-body">
       <div class="settings-card profile-card">
-        <label class="avatar-circle lg clickable" for="settings-avatar-input">
+        <label id="settings-avatar-ring" class="avatar-circle lg clickable" for="settings-avatar-input">
           <img id="settings-avatar-img" class="hidden" alt="You" />
           <span id="settings-avatar-initial">L</span>
         </label>
@@ -624,6 +726,16 @@
         <div class="key-row">
           <input id="edit-display-name-input" type="text" placeholder="New display name" />
           <button type="button" id="save-display-name-btn" class="pill-btn primary-btn">Save</button>
+        </div>
+      </div>
+
+      <div class="settings-card column-card">
+        <strong>Color Swatch Box (CPM1 Style)</strong>
+        <div class="muted small">Pick your app accent & active Moment ring color</div>
+        <div id="color-swatch-box" class="swatch-box"></div>
+        <div class="custom-color-row">
+          <input id="custom-color-picker" type="color" value="#00a884" aria-label="Custom color" />
+          <span class="muted small">Custom hex paint</span>
         </div>
       </div>
 
@@ -672,18 +784,63 @@
     </div>
   </div>
 
+  <!-- MOMENTS STUDIO -->
   <div id="story-creator-modal" class="modal hidden">
     <div class="modal-card">
       <h3>New 24h Moment</h3>
-      <div class="moment-preview">
-        <img id="story-stage-img" class="hidden" alt="Preview" />
-        <label for="story-photo-input" class="pill-btn soft-btn">+ Choose Photo</label>
-        <input id="story-photo-input" type="file" accept="image/*" class="hidden" />
+
+      <div id="moment-draft-canvas" class="moment-canvas" style="background:#ff4d6d;--ring-color:#ff4d6d;">
+        <img id="story-stage-img" class="bg-photo hidden" alt="Background" />
+        <video id="story-stage-video" class="bg-video hidden" playsinline muted loop autoplay></video>
+        <div style="display:flex;flex-direction:column;align-items:center;z-index:2;">
+          <div id="story-canvas-caption" class="moment-overlay-caption hidden"></div>
+          <img id="story-canvas-sticker" class="moment-overlay-sticker hidden" alt="Sticker overlay" />
+        </div>
       </div>
+
+      <div class="moment-media-bar">
+        <label for="story-photo-input" class="mini-pill">+ BG Photo</label>
+        <input id="story-photo-input" type="file" accept="image/*" class="hidden" />
+        <label for="story-video-input" class="mini-pill">+ Video</label>
+        <input id="story-video-input" type="file" accept="video/*" class="hidden" />
+        <button type="button" id="clear-moment-media-btn" class="mini-pill">Clear Media</button>
+        <label class="toggle-pill">
+          <input id="story-mute-audio-toggle" type="checkbox" checked />
+          <span>Mute Video Audio</span>
+        </label>
+      </div>
+
+      <div id="moment-bg-swatches" class="swatch-box" style="padding:8px;gap:8px;"></div>
+
+      <div class="muted small">Tap a saved sticker to layer on your Moment:</div>
+      <div id="moment-sticker-strip" class="moment-sticker-strip"></div>
+
       <input id="story-caption-input" type="text" placeholder="Write a caption..." />
+
       <div class="dual-actions">
         <button type="button" id="close-story-creator" class="pill-btn soft-btn">Cancel</button>
         <button type="button" id="publish-story-btn" class="pill-btn primary-btn">Post</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MOMENT VIEWER -->
+  <div id="story-viewer-modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="viewer-top">
+        <div>
+          <strong id="viewer-author">Author</strong>
+          <div id="viewer-time" class="muted small">Now</div>
+        </div>
+        <button type="button" id="close-story-viewer" class="mini-pill">Close</button>
+      </div>
+      <div id="viewer-canvas" class="moment-canvas">
+        <img id="viewer-img" class="bg-photo hidden" alt="Moment" />
+        <video id="viewer-video" class="bg-video hidden" controls playsinline></video>
+        <div style="display:flex;flex-direction:column;align-items:center;z-index:2;">
+          <div id="viewer-caption" class="moment-overlay-caption hidden"></div>
+          <img id="viewer-sticker" class="moment-overlay-sticker hidden" alt="Sticker" />
+        </div>
       </div>
     </div>
   </div>
@@ -695,8 +852,13 @@
       const BASE = {
         ACCOUNTS: "loopy_accounts_v2",
         ACTIVE_HANDLE: "loopy_active_handle_v2",
-        THEME: "loopy_theme_v2"
+        THEME: "loopy_theme_v2",
+        ACCENT: "loopy_accent_color_v2"
       };
+      const PALETTE = [
+        "#00a884", "#ff4d6d", "#ec4899", "#ff8c42", "#ffd166", "#22c55e",
+        "#14b8a6", "#38bdf8", "#6366f1", "#a855f7", "#f43f5e", "#e2e8f0"
+      ];
       const STORY_TTL = 24 * 60 * 60 * 1000;
       const $ = (id) => document.getElementById(id);
 
@@ -717,6 +879,7 @@
       const pwReqLabel = $("pw-req-label");
       const finishSetupBtn = $("finish-setup-btn");
 
+      const homeAvatarRing = $("home-avatar-ring");
       const homeUserAvatar = $("home-user-avatar");
       const homeUserInitial = $("home-user-initial");
       const homeAvatarInput = $("home-avatar-input");
@@ -730,6 +893,9 @@
       const searchInput = $("search-input");
       const chatsList = $("chats-list");
       const chatsNewBtn = $("chats-new-btn");
+      const momentMineRing = $("moment-mine-ring");
+      const momentMineAvatar = $("moment-mine-avatar");
+      const momentMineInitial = $("moment-mine-initial");
       const momentsList = $("moments-list");
       const momentMineTitle = $("moment-mine-title");
       const momentMineSub = $("moment-mine-sub");
@@ -767,6 +933,7 @@
       const sendBtn = $("send-btn");
 
       const settingsBackBtn = $("settings-back-btn");
+      const settingsAvatarRing = $("settings-avatar-ring");
       const settingsAvatarInput = $("settings-avatar-input");
       const settingsAvatarImg = $("settings-avatar-img");
       const settingsAvatarInitial = $("settings-avatar-initial");
@@ -774,6 +941,8 @@
       const settingsKeyLabel = $("settings-key-label");
       const editDisplayNameInput = $("edit-display-name-input");
       const saveDisplayNameBtn = $("save-display-name-btn");
+      const colorSwatchBox = $("color-swatch-box");
+      const customColorPicker = $("custom-color-picker");
       const themeModeSelect = $("theme-mode-select");
       const savedAccountsList = $("saved-accounts-list");
       const signoutNewAccountBtn = $("signout-new-account-btn");
@@ -789,12 +958,32 @@
       const joinKeyInput = $("join-key-input");
       const closeJoinModal = $("close-join-modal");
       const confirmJoinRoom = $("confirm-join-room");
+
       const storyCreatorModal = $("story-creator-modal");
+      const momentDraftCanvas = $("moment-draft-canvas");
+      const momentBgSwatches = $("moment-bg-swatches");
+      const momentStickerStrip = $("moment-sticker-strip");
       const storyPhotoInput = $("story-photo-input");
+      const storyVideoInput = $("story-video-input");
+      const clearMomentMediaBtn = $("clear-moment-media-btn");
+      const storyMuteAudioToggle = $("story-mute-audio-toggle");
       const storyStageImg = $("story-stage-img");
+      const storyStageVideo = $("story-stage-video");
+      const storyCanvasCaption = $("story-canvas-caption");
+      const storyCanvasSticker = $("story-canvas-sticker");
       const storyCaptionInput = $("story-caption-input");
       const closeStoryCreator = $("close-story-creator");
       const publishStoryBtn = $("publish-story-btn");
+
+      const storyViewerModal = $("story-viewer-modal");
+      const viewerAuthor = $("viewer-author");
+      const viewerTime = $("viewer-time");
+      const closeStoryViewer = $("close-story-viewer");
+      const viewerCanvas = $("viewer-canvas");
+      const viewerImg = $("viewer-img");
+      const viewerVideo = $("viewer-video");
+      const viewerCaption = $("viewer-caption");
+      const viewerSticker = $("viewer-sticker");
 
       let accounts = loadJSON(BASE.ACCOUNTS, {});
       let activeHandle = localStorage.getItem(BASE.ACTIVE_HANDLE) || "";
@@ -805,8 +994,12 @@
       let activeRoom = null;
       let pendingAvatarData = "";
       let pendingKeyAccepted = false;
-      let draftStoryImg = "";
       let pendingStickerData = "";
+
+      let draftStoryImg = "";
+      let draftStoryVideoUrl = "";
+      let draftStoryColor = "#ff4d6d";
+      let draftStorySticker = "";
 
       let peer = null;
       let connections = new Map();
@@ -910,6 +1103,39 @@
         });
       }
 
+      // THEME & CPM1 COLOR SWATCHES
+      function applyAccentColor(hex) {
+        const color = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#00a884";
+        document.documentElement.style.setProperty("--accent", color);
+        document.documentElement.style.setProperty("--accent-soft", `${color}2e`);
+        customColorPicker.value = color;
+        localStorage.setItem(BASE.ACCENT, color);
+        renderPaletteSwatches();
+      }
+      function renderPaletteSwatches() {
+        const current = (localStorage.getItem(BASE.ACCENT) || "#00a884").toLowerCase();
+        colorSwatchBox.innerHTML = PALETTE.map((hex) => `
+          <button type="button" class="swatch-btn ${hex.toLowerCase() === current ? "active" : ""}" style="background:${hex};" data-accent-hex="${hex}" aria-label="Color ${hex}"></button>
+        `).join("");
+        colorSwatchBox.querySelectorAll("[data-accent-hex]").forEach((btn) => {
+          btn.addEventListener("click", () => applyAccentColor(btn.dataset.accentHex));
+        });
+      }
+      customColorPicker.addEventListener("input", (e) => applyAccentColor(e.target.value));
+
+      function applyTheme() {
+        const mode = localStorage.getItem(BASE.THEME) || "dark";
+        document.body.classList.remove("theme-dark", "theme-light");
+        document.body.classList.add(`theme-${mode}`);
+        themeModeSelect.value = mode;
+        applyAccentColor(localStorage.getItem(BASE.ACCENT) || "#00a884");
+      }
+      themeModeSelect.addEventListener("change", () => {
+        localStorage.setItem(BASE.THEME, themeModeSelect.value);
+        applyTheme();
+      });
+
+      // ACCOUNT DATA
       async function loadAccountData(handle) {
         rooms = await dbGet(acctKey("rooms", handle), []);
         stickers = await dbGet(acctKey("stickers", handle), []);
@@ -930,17 +1156,7 @@
       function saveStickers() { if (profile) dbSet(acctKey("stickers", profile.handle), stickers); }
       function saveStories() { if (profile) dbSet(acctKey("stories", profile.handle), stories); }
 
-      function applyTheme() {
-        const mode = localStorage.getItem(BASE.THEME) || "dark";
-        document.body.classList.remove("theme-dark", "theme-light");
-        document.body.classList.add(`theme-${mode}`);
-        themeModeSelect.value = mode;
-      }
-      themeModeSelect.addEventListener("change", () => {
-        localStorage.setItem(BASE.THEME, themeModeSelect.value);
-        applyTheme();
-      });
-
+      // SETUP
       function refreshKey() {
         generatedKeyInput.value = genCode("KEY");
         setKeyAccepted(false);
@@ -990,16 +1206,24 @@
         if (!profile) return;
         const init = (profile.username[0] || "L").toUpperCase();
         homeUserInitial.textContent = init;
+        momentMineInitial.textContent = init;
         settingsAvatarInitial.textContent = init;
         settingsUsernameLabel.textContent = `${profile.username} (@${profile.handle})`;
         settingsKeyLabel.textContent = profile.key ? `Key: ${profile.key}` : "Password protected";
         editDisplayNameInput.value = profile.username;
         const hasImg = !!profile.avatar;
-        [homeUserAvatar, settingsAvatarImg].forEach((img) => {
+        [homeUserAvatar, momentMineAvatar, settingsAvatarImg].forEach((img) => {
           if (hasImg) img.src = profile.avatar;
           img.classList.toggle("hidden", !hasImg);
         });
-        [homeUserInitial, settingsAvatarInitial].forEach((el) => el.classList.toggle("hidden", hasImg));
+        [homeUserInitial, momentMineInitial, settingsAvatarInitial].forEach((el) => el.classList.toggle("hidden", hasImg));
+
+        const mine = stories.filter((s) => s.handle === profile.handle && Date.now() - s.createdAt < STORY_TTL);
+        const ringColor = (mine[0] && mine[0].color) || "#ff4d6d";
+        [homeAvatarRing, momentMineRing, settingsAvatarRing].forEach((ring) => {
+          ring.classList.toggle("has-moment", mine.length > 0);
+          ring.style.setProperty("--ring-color", ringColor);
+        });
       }
 
       async function updateAvatar(dataUrl) {
@@ -1009,9 +1233,18 @@
         saveJSON(BASE.ACCOUNTS, accounts);
         syncProfileUI();
       }
-      homeAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
       settingsAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
+      homeAvatarRing.addEventListener("click", (e) => {
+        if (!profile) return;
+        const mine = stories.filter((s) => s.handle === profile.handle && Date.now() - s.createdAt < STORY_TTL);
+        if (mine.length) {
+          e.preventDefault();
+          openStoryViewer(mine[0].id);
+        }
+      });
+      homeAvatarInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], updateAvatar));
 
+      // NAV & TABS
       document.querySelectorAll(".nav-tab").forEach((tab) => tab.addEventListener("click", () => {
         const target = tab.dataset.tab;
         document.querySelectorAll(".nav-tab").forEach((t) => t.classList.toggle("active", t === tab));
@@ -1036,22 +1269,16 @@
 
       function signOut() {
         localStorage.removeItem(BASE.ACTIVE_HANDLE);
-        profile = null;
-        activeHandle = "";
-        rooms = [];
-        stickers = [];
-        stories = [];
-        pendingAvatarData = "";
-        usernameInput.value = "";
-        passwordInput.value = "";
+        profile = null; activeHandle = ""; rooms = []; stickers = []; stories = [];
+        pendingAvatarData = ""; usernameInput.value = ""; passwordInput.value = "";
         refreshKey();
         showScreen(setupScreen);
       }
       menuResetProfileBtn.addEventListener("click", signOut);
       signoutNewAccountBtn.addEventListener("click", signOut);
 
+      // LISTS
       searchInput.addEventListener("input", () => { renderChats(); renderRooms(); });
-
       function rowHTML(r) {
         const last = r.messages[r.messages.length - 1];
         const sub = last ? (last.type === "sticker" ? "Sticker" : `${last.sender}: ${last.text}`) : `Key: ${r.id}`;
@@ -1059,22 +1286,17 @@
           <div class="inbox-row clickable" data-open-room="${escapeHTML(r.id)}">
             <div class="avatar-circle sm">${escapeHTML((r.name[0] || "R").toUpperCase())}</div>
             <div class="row-body">
-              <div class="row-top">
-                <span class="row-title">${escapeHTML(r.name)}</span>
-                <span class="row-time">${escapeHTML(r.lastTime || "")}</span>
-              </div>
+              <div class="row-top"><span class="row-title">${escapeHTML(r.name)}</span><span class="row-time">${escapeHTML(r.lastTime || "")}</span></div>
               <div class="row-sub">${escapeHTML(sub)}</div>
             </div>
           </div>`;
       }
-
       function renderChats() {
         const q = searchInput.value.trim().toLowerCase();
         const list = rooms.filter((r) => !q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
         chatsList.innerHTML = list.length ? list.map(rowHTML).join("") : `<div class="system-pill">No chats yet.</div>`;
         chatsList.querySelectorAll("[data-open-room]").forEach((el) => el.addEventListener("click", () => openRoom(el.dataset.openRoom)));
       }
-
       function renderRooms() {
         const q = searchInput.value.trim().toLowerCase();
         const list = rooms.filter((r) => r.type === "room" && (!q || r.name.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)));
@@ -1082,27 +1304,171 @@
         roomsList.querySelectorAll("[data-open-room]").forEach((el) => el.addEventListener("click", () => openRoom(el.dataset.openRoom)));
       }
 
+      // MOMENTS STUDIO & VIEWER
+      function renderMomentBgSwatches() {
+        momentBgSwatches.innerHTML = PALETTE.map((hex) => `
+          <button type="button" class="swatch-btn ${hex.toLowerCase() === draftStoryColor.toLowerCase() ? "active" : ""}" style="background:${hex};" data-moment-hex="${hex}"></button>
+        `).join("");
+        momentBgSwatches.querySelectorAll("[data-moment-hex]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            draftStoryColor = btn.dataset.momentHex;
+            syncDraftCanvas();
+            renderMomentBgSwatches();
+          });
+        });
+      }
+      function renderMomentStickerStrip() {
+        momentStickerStrip.innerHTML = stickers.length
+          ? stickers.map((s) => `<img src="${s.data}" alt="Sticker" data-pick-stk="${escapeHTML(s.id)}" />`).join("")
+          : `<span class="muted small">Save stickers inside any room to use them here.</span>`;
+        momentStickerStrip.querySelectorAll("[data-pick-stk]").forEach((img) => {
+          img.addEventListener("click", () => {
+            const s = stickers.find((x) => x.id === img.dataset.pickStk);
+            if (!s) return;
+            draftStorySticker = draftStorySticker === s.data ? "" : s.data;
+            syncDraftCanvas();
+          });
+        });
+      }
+      function syncDraftCanvas() {
+        momentDraftCanvas.style.backgroundColor = draftStoryColor;
+        momentDraftCanvas.style.setProperty("--ring-color", draftStoryColor);
+        if (draftStoryImg) {
+          storyStageImg.src = draftStoryImg;
+          storyStageImg.classList.remove("hidden");
+          storyStageVideo.classList.add("hidden");
+        } else if (draftStoryVideoUrl) {
+          storyStageVideo.src = draftStoryVideoUrl;
+          storyStageVideo.muted = storyMuteAudioToggle.checked;
+          storyStageVideo.classList.remove("hidden");
+          storyStageImg.classList.add("hidden");
+        } else {
+          storyStageImg.classList.add("hidden");
+          storyStageVideo.classList.add("hidden");
+        }
+        const cap = storyCaptionInput.value.trim();
+        storyCanvasCaption.textContent = cap;
+        storyCanvasCaption.classList.toggle("hidden", !cap);
+        if (draftStorySticker) {
+          storyCanvasSticker.src = draftStorySticker;
+          storyCanvasSticker.classList.remove("hidden");
+        } else {
+          storyCanvasSticker.classList.add("hidden");
+        }
+      }
+
+      openStoryCreatorBtn.addEventListener("click", () => {
+        draftStoryColor = localStorage.getItem(BASE.ACCENT) || "#ff4d6d";
+        draftStoryImg = "";
+        draftStoryVideoUrl = "";
+        draftStorySticker = "";
+        storyCaptionInput.value = "";
+        storyMuteAudioToggle.checked = true;
+        renderMomentBgSwatches();
+        renderMomentStickerStrip();
+        syncDraftCanvas();
+        storyCreatorModal.classList.remove("hidden");
+      });
+      closeStoryCreator.addEventListener("click", () => storyCreatorModal.classList.add("hidden"));
+      storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
+        draftStoryVideoUrl = "";
+        draftStoryImg = await compressImage(d, 720, 0.74);
+        syncDraftCanvas();
+      }));
+      storyVideoInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        draftStoryImg = "";
+        draftStoryVideoUrl = URL.createObjectURL(file);
+        syncDraftCanvas();
+      });
+      clearMomentMediaBtn.addEventListener("click", () => {
+        draftStoryImg = "";
+        draftStoryVideoUrl = "";
+        draftStorySticker = "";
+        syncDraftCanvas();
+      });
+      storyMuteAudioToggle.addEventListener("change", () => {
+        storyStageVideo.muted = storyMuteAudioToggle.checked;
+      });
+      storyCaptionInput.addEventListener("input", syncDraftCanvas);
+
+      publishStoryBtn.addEventListener("click", () => {
+        const caption = storyCaptionInput.value.trim();
+        if (!draftStoryImg && !draftStoryVideoUrl && !draftStorySticker && !caption) {
+          return showToast("Add a color caption, photo, video, or sticker");
+        }
+        stories.unshift({
+          id: `st-${Date.now()}`,
+          handle: profile.handle,
+          author: profile.username,
+          img: draftStoryImg,
+          videoUrl: draftStoryVideoUrl,
+          mutedAudio: storyMuteAudioToggle.checked,
+          sticker: draftStorySticker,
+          color: draftStoryColor,
+          caption,
+          createdAt: Date.now(),
+          timeLabel: nowTime()
+        });
+        saveStories();
+        storyCreatorModal.classList.add("hidden");
+        syncProfileUI();
+        renderMoments();
+        showToast("Moment posted");
+      });
+
+      function openStoryViewer(storyId) {
+        const s = stories.find((x) => x.id === storyId);
+        if (!s) return;
+        viewerAuthor.textContent = s.author;
+        viewerTime.textContent = `${s.timeLabel}${s.mutedAudio ? " · Muted" : ""}`;
+        viewerCanvas.style.backgroundColor = s.color || "#111b21";
+        viewerCanvas.style.setProperty("--ring-color", s.color || "#00a884");
+        viewerImg.classList.toggle("hidden", !s.img);
+        if (s.img) viewerImg.src = s.img;
+        viewerVideo.classList.toggle("hidden", !s.videoUrl);
+        if (s.videoUrl) {
+          viewerVideo.src = s.videoUrl;
+          viewerVideo.muted = !!s.mutedAudio;
+          viewerVideo.play().catch(() => {});
+        } else {
+          viewerVideo.pause();
+        }
+        viewerCaption.classList.toggle("hidden", !s.caption);
+        viewerCaption.textContent = s.caption || "";
+        viewerSticker.classList.toggle("hidden", !s.sticker);
+        if (s.sticker) viewerSticker.src = s.sticker;
+        storyViewerModal.classList.remove("hidden");
+      }
+      closeStoryViewer.addEventListener("click", () => {
+        viewerVideo.pause();
+        storyViewerModal.classList.add("hidden");
+      });
+
       function renderMoments() {
         stories = stories.filter((s) => Date.now() - s.createdAt < STORY_TTL);
         saveStories();
+        syncProfileUI();
         const mine = stories.filter((s) => profile && s.handle === profile.handle);
         momentMineTitle.textContent = mine.length ? `My Moments (${mine.length})` : "My Moment";
-        momentMineSub.textContent = mine.length ? "Expires after 24 hours" : "Share a 24h photo or text drop";
+        momentMineSub.textContent = mine.length ? "Tap your ring to view · 24h" : "Share a 24h photo, video, or text drop";
         momentsList.innerHTML = stories.length ? stories.map((s) => `
-          <div class="inbox-row">
-            <div class="avatar-circle sm">${escapeHTML((s.author[0] || "M").toUpperCase())}</div>
+          <div class="inbox-row clickable" data-view-story="${escapeHTML(s.id)}">
+            <div class="avatar-circle sm has-moment" style="--ring-color:${escapeHTML(s.color || "#ff4d6d")};">${escapeHTML((s.author[0] || "M").toUpperCase())}</div>
             <div class="row-body">
-              <div class="row-top">
-                <span class="row-title">${escapeHTML(s.author)}</span>
-                <span class="row-time">${escapeHTML(s.timeLabel)}</span>
-              </div>
-              <div class="row-sub">${escapeHTML(s.caption || "Photo drop")}</div>
+              <div class="row-top"><span class="row-title">${escapeHTML(s.author)}</span><span class="row-time">${escapeHTML(s.timeLabel)}</span></div>
+              <div class="row-sub">${escapeHTML(s.caption || (s.videoUrl ? "Video drop" : "Photo drop"))}</div>
             </div>
           </div>`).join("") : `<div class="system-pill">No active moments yet.</div>`;
+        momentsList.querySelectorAll("[data-view-story]").forEach((el) => {
+          el.addEventListener("click", () => openStoryViewer(el.dataset.viewStory));
+        });
       }
 
       function renderAllHome() { renderChats(); renderRooms(); renderMoments(); }
 
+      // ROOMS & CHAT
       closeCreateModal.addEventListener("click", () => createRoomModal.classList.add("hidden"));
       confirmCreateRoom.addEventListener("click", () => {
         const name = newRoomName.value.trim() || "Watch Room";
@@ -1112,13 +1478,8 @@
           messages: [{ id: `sys-${Date.now()}`, sender: "System", type: "system", text: `Room key: ${id}`, time: nowTime() }],
           lastTime: nowTime()
         });
-        saveRooms();
-        newRoomName.value = "";
-        createRoomModal.classList.add("hidden");
-        renderAllHome();
-        openRoom(id);
+        saveRooms(); newRoomName.value = ""; createRoomModal.classList.add("hidden"); renderAllHome(); openRoom(id);
       });
-
       closeJoinModal.addEventListener("click", () => joinRoomModal.classList.add("hidden"));
       confirmJoinRoom.addEventListener("click", () => {
         const code = joinKeyInput.value.trim().toUpperCase();
@@ -1131,9 +1492,7 @@
           });
           saveRooms();
         }
-        joinKeyInput.value = "";
-        joinRoomModal.classList.add("hidden");
-        openRoom(code);
+        joinKeyInput.value = ""; joinRoomModal.classList.add("hidden"); openRoom(code);
       });
 
       function openRoom(roomId) {
@@ -1154,27 +1513,21 @@
       roomMenuBtn.addEventListener("click", (e) => { e.stopPropagation(); roomMenuDrawer.classList.toggle("hidden"); });
       copyRoomKeyBtn.addEventListener("click", () => {
         if (activeRoom) navigator.clipboard?.writeText(activeRoom.id).catch(() => {});
-        roomMenuDrawer.classList.add("hidden");
-        showToast("Room key copied");
+        roomMenuDrawer.classList.add("hidden"); showToast("Room key copied");
       });
       toggleWatchBtn.addEventListener("click", () => watchDock.classList.toggle("hidden"));
 
       function pushMessage(msg) {
         if (!activeRoom) return;
-        activeRoom.messages.push(msg);
-        activeRoom.lastTime = msg.time || nowTime();
-        saveRooms();
-        renderMessages();
-        chatFeed.scrollTop = chatFeed.scrollHeight;
+        activeRoom.messages.push(msg); activeRoom.lastTime = msg.time || nowTime();
+        saveRooms(); renderMessages(); chatFeed.scrollTop = chatFeed.scrollHeight;
       }
       function renderMessages() {
         if (!activeRoom) return;
         chatFeed.innerHTML = activeRoom.messages.map((m) => {
           if (m.type === "system") return `<div class="system-pill">${escapeHTML(m.text)}</div>`;
           const isMe = m.sender === profile.username;
-          const body = m.type === "sticker"
-            ? `<img src="${m.data}" class="sticker-img" alt="Sticker" />`
-            : `<div>${escapeHTML(m.text)}</div>`;
+          const body = m.type === "sticker" ? `<img src="${m.data}" class="sticker-img" alt="Sticker" />` : `<div>${escapeHTML(m.text)}</div>`;
           return `<div class="msg-bubble ${isMe ? "me" : ""}">${body}<span class="msg-time">${escapeHTML(m.time || "")}</span></div>`;
         }).join("");
       }
@@ -1190,42 +1543,25 @@
       stickerToggleBtn.addEventListener("click", () => { stickerDrawer.classList.toggle("hidden"); renderStickers(); });
       closeStickerBtn.addEventListener("click", () => stickerDrawer.classList.add("hidden"));
       stickerFileInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
-        pendingStickerData = await compressImage(d, 400, 0.8);
-        showToast("Sticker image ready");
+        pendingStickerData = await compressImage(d, 400, 0.8); showToast("Sticker image ready");
       }));
       saveCreatedStickerBtn.addEventListener("click", () => {
         const cap = stickerCaptionInput.value.trim();
         if (!pendingStickerData && !cap) return showToast("Pick an image or type a caption");
         const canvas = document.createElement("canvas");
-        canvas.width = 256;
-        canvas.height = 256;
+        canvas.width = 256; canvas.height = 256;
         const ctx = canvas.getContext("2d");
         const finish = () => {
           if (cap) {
-            ctx.font = "bold 28px sans-serif";
-            ctx.textAlign = "center";
-            ctx.lineWidth = 6;
-            ctx.strokeStyle = "#000";
-            ctx.strokeText(cap, 128, 224);
-            ctx.fillStyle = "#fff";
-            ctx.fillText(cap, 128, 224);
+            ctx.font = "bold 28px sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 6;
+            ctx.strokeStyle = "#000"; ctx.strokeText(cap, 128, 224); ctx.fillStyle = "#fff"; ctx.fillText(cap, 128, 224);
           }
           stickers.unshift({ id: `stk-${Date.now()}`, data: canvas.toDataURL("image/png") });
-          saveStickers();
-          pendingStickerData = "";
-          stickerCaptionInput.value = "";
-          renderStickers();
-          showToast("Sticker saved");
+          saveStickers(); pendingStickerData = ""; stickerCaptionInput.value = ""; renderStickers(); showToast("Sticker saved");
         };
         if (pendingStickerData) {
-          const img = new Image();
-          img.onload = () => { ctx.drawImage(img, 0, 0, 256, 256); finish(); };
-          img.src = pendingStickerData;
-        } else {
-          ctx.fillStyle = "#1a252c";
-          ctx.fillRect(0, 0, 256, 256);
-          finish();
-        }
+          const img = new Image(); img.onload = () => { ctx.drawImage(img, 0, 0, 256, 256); finish(); }; img.src = pendingStickerData;
+        } else { ctx.fillStyle = "#1a252c"; ctx.fillRect(0, 0, 256, 256); finish(); }
       });
       function renderStickers() {
         stickerGrid.innerHTML = stickers.length
@@ -1239,49 +1575,21 @@
         }));
       }
 
-      openStoryCreatorBtn.addEventListener("click", () => storyCreatorModal.classList.remove("hidden"));
-      closeStoryCreator.addEventListener("click", () => storyCreatorModal.classList.add("hidden"));
-      storyPhotoInput.addEventListener("change", (e) => readFileAsDataURL(e.target.files[0], async (d) => {
-        draftStoryImg = await compressImage(d, 720, 0.72);
-        storyStageImg.src = draftStoryImg;
-        storyStageImg.classList.remove("hidden");
-      }));
-      publishStoryBtn.addEventListener("click", () => {
-        const caption = storyCaptionInput.value.trim();
-        if (!draftStoryImg && !caption) return showToast("Add a photo or caption");
-        stories.unshift({ id: `st-${Date.now()}`, handle: profile.handle, author: profile.username, img: draftStoryImg, caption, createdAt: Date.now(), timeLabel: nowTime() });
-        saveStories();
-        draftStoryImg = "";
-        storyStageImg.classList.add("hidden");
-        storyCaptionInput.value = "";
-        storyCreatorModal.classList.add("hidden");
-        renderMoments();
-        showToast("Moment posted");
-      });
-
+      // SETTINGS
       saveDisplayNameBtn.addEventListener("click", () => {
         const next = editDisplayNameInput.value.trim();
         if (!next || !profile) return;
-        profile.username = next;
-        accounts[profile.handle] = profile;
-        saveJSON(BASE.ACCOUNTS, accounts);
-        syncProfileUI();
-        showToast("Name updated");
+        profile.username = next; accounts[profile.handle] = profile;
+        saveJSON(BASE.ACCOUNTS, accounts); syncProfileUI(); showToast("Name updated");
       });
-
       function renderSettings() {
-        syncProfileUI();
-        statRooms.textContent = rooms.length;
-        statStickers.textContent = stickers.length;
-        statMoments.textContent = stories.length;
+        syncProfileUI(); renderPaletteSwatches();
+        statRooms.textContent = rooms.length; statStickers.textContent = stickers.length; statMoments.textContent = stories.length;
         const list = Object.values(accounts);
         savedAccountsList.innerHTML = list.map((a) => `
           <div class="inbox-row" style="padding:10px 12px;">
             <div class="avatar-circle sm">${escapeHTML((a.username[0] || "U").toUpperCase())}</div>
-            <div class="row-body">
-              <div class="row-title">${escapeHTML(a.username)}</div>
-              <div class="row-sub">@${escapeHTML(a.handle)}</div>
-            </div>
+            <div class="row-body"><div class="row-title">${escapeHTML(a.username)}</div><div class="row-sub">@${escapeHTML(a.handle)}</div></div>
             <button type="button" class="mini-pill" data-switch="${escapeHTML(a.handle)}" ${profile && a.handle === profile.handle ? "disabled style='opacity:0.5'" : ""}>
               ${profile && a.handle === profile.handle ? "Active" : "Switch"}
             </button>
@@ -1289,39 +1597,25 @@
         savedAccountsList.querySelectorAll("[data-switch]").forEach((btn) => btn.addEventListener("click", async () => {
           const h = btn.dataset.switch;
           if (!accounts[h]) return;
-          profile = accounts[h];
-          activeHandle = h;
-          localStorage.setItem(BASE.ACTIVE_HANDLE, h);
-          await loadAccountData(h);
-          renderSettings();
-          renderAllHome();
-          showScreen(homeScreen);
-          showToast(`Switched to @${h}`);
+          profile = accounts[h]; activeHandle = h; localStorage.setItem(BASE.ACTIVE_HANDLE, h);
+          await loadAccountData(h); renderSettings(); renderAllHome(); showScreen(homeScreen); showToast(`Switched to @${h}`);
         }));
       }
 
+      // WATCH DOCK (PeerJS strictly for movie sync)
       filePicker.addEventListener("change", (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        embedFrame.classList.add("hidden");
-        videoPlaceholder.classList.add("hidden");
-        localVideo.src = URL.createObjectURL(file);
-        localVideo.classList.remove("hidden");
-        localVideo.play().catch(() => {});
+        const file = e.target.files[0]; if (!file) return;
+        embedFrame.classList.add("hidden"); videoPlaceholder.classList.add("hidden");
+        localVideo.src = URL.createObjectURL(file); localVideo.classList.remove("hidden"); localVideo.play().catch(() => {});
       });
       loadUrlBtn.addEventListener("click", () => {
-        const raw = urlInput.value.trim();
-        if (!raw) return;
+        const raw = urlInput.value.trim(); if (!raw) return;
         const yt = raw.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
         videoPlaceholder.classList.add("hidden");
         if (yt) {
-          localVideo.classList.add("hidden");
-          embedFrame.src = `https://www.youtube.com/embed/${yt[1]}?autoplay=1`;
-          embedFrame.classList.remove("hidden");
+          localVideo.classList.add("hidden"); embedFrame.src = `https://www.youtube.com/embed/${yt[1]}?autoplay=1`; embedFrame.classList.remove("hidden");
         } else {
-          embedFrame.classList.add("hidden");
-          localVideo.src = raw;
-          localVideo.classList.remove("hidden");
+          embedFrame.classList.add("hidden"); localVideo.src = raw; localVideo.classList.remove("hidden");
         }
       });
       function initWatchPeer(roomId) {
@@ -1332,41 +1626,24 @@
           peer = new Peer(isHost ? `loopy-watch-${safeId}` : undefined);
           peer.on("connection", (conn) => {
             connections.set(conn.peer, conn);
-            conn.on("data", (d) => {
-              if (d && d.type === "sync" && !isHost) {
-                hostTime = d.time || 0;
-                hostDuration = d.duration || 0;
-              }
-            });
+            conn.on("data", (d) => { if (d && d.type === "sync" && !isHost) { hostTime = d.time || 0; hostDuration = d.duration || 0; } });
             conn.on("close", () => connections.delete(conn.peer));
           });
-          if (!isHost) peer.on("open", () => {
-            const conn = peer.connect(`loopy-watch-${safeId}`);
-            connections.set(conn.peer, conn);
-          });
+          if (!isHost) peer.on("open", () => { const conn = peer.connect(`loopy-watch-${safeId}`); connections.set(conn.peer, conn); });
         } catch {}
       }
       localVideo.addEventListener("timeupdate", () => {
-        if (isHost) {
-          connections.forEach((c) => {
-            if (c.open) c.send({ type: "sync", time: localVideo.currentTime, duration: localVideo.duration || 0 });
-          });
-        }
+        if (isHost) connections.forEach((c) => { if (c.open) c.send({ type: "sync", time: localVideo.currentTime, duration: localVideo.duration || 0 }); });
       });
       syncNowBtn.addEventListener("click", () => {
         if (localVideo.classList.contains("hidden") || !hostDuration) return showToast("Load the matching video first");
-        localVideo.currentTime = hostTime;
-        showToast(`Synced to ${Math.floor(hostTime)}s`);
+        localVideo.currentTime = hostTime; showToast(`Synced to ${Math.floor(hostTime)}s`);
       });
 
       (async () => {
-        applyTheme();
-        refreshKey();
+        applyTheme(); refreshKey();
         if (profile) {
-          await loadAccountData(profile.handle);
-          syncProfileUI();
-          renderAllHome();
-          showScreen(homeScreen);
+          await loadAccountData(profile.handle); syncProfileUI(); renderAllHome(); showScreen(homeScreen);
         } else {
           showScreen(setupScreen);
         }
